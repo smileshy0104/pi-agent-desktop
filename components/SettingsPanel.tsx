@@ -32,6 +32,7 @@ import {
   isThinkingExpandedByDefault,
   setThinkingExpandedByDefault,
 } from "@/lib/thinking-expansion-preference";
+import { SettingsSearch, type SettingsDestination } from "./SettingsSearch";
 import { ModelsConfig } from "./ModelsConfig";
 import { SkillsConfig } from "./SkillsConfig";
 import { AgentsConfig } from "./AgentsConfig";
@@ -215,7 +216,7 @@ function GeneralSettings({
           <section className="settings-general-section">
             <h3 className="settings-general-heading">{t("settings.chat")}</h3>
             <div className="settings-chat-options">
-              <div className="settings-chat-option settings-chat-switch-option">
+              <div className="settings-chat-option settings-chat-switch-option" data-topic="thinking">
                 <span>{t("settings.thinkingExpandedDefault")}</span>
                 <ConfigSwitch
                   checked={thinkingExpanded}
@@ -284,7 +285,7 @@ function GeneralSettings({
                   onChange={(event) => setFontSize(Number(event.target.value))}
                 />
               </div>
-              <div className="settings-chat-option settings-chat-switch-option">
+              <div className="settings-chat-option settings-chat-switch-option" data-topic="quote">
                 <span>{t("settings.quoteSelection")}</span>
                 <ConfigSwitch
                   checked={quoteSelectionEnabled}
@@ -292,7 +293,7 @@ function GeneralSettings({
                   onChange={onQuoteSelectionChange}
                 />
               </div>
-              <div className="settings-chat-option settings-chat-switch-option">
+              <div className="settings-chat-option settings-chat-switch-option" data-topic="sound">
                 <span>{t("settings.completionSound")}</span>
                 <ConfigSwitch
                   checked={soundEnabled}
@@ -329,7 +330,7 @@ function GeneralSettings({
                   </label>
                 </div>
               </div>
-              <div className="settings-chat-option settings-chat-choice-option">
+              <div className="settings-chat-option settings-chat-choice-option" data-topic="diff">
                 <span title={t("appSettings.diffViewModeHint")}>{t("appSettings.diffViewMode")}</span>
                 <div className="settings-choice-group" role="radiogroup" onKeyDown={handleRadioGroupKeyDown} aria-label={t("appSettings.diffViewMode")}>
                   <button
@@ -354,7 +355,7 @@ function GeneralSettings({
                   </button>
                 </div>
               </div>
-              <div className="settings-chat-option settings-chat-choice-option">
+              <div className="settings-chat-option settings-chat-choice-option" data-topic="process">
                 <span title={t("appSettings.processThinkingHint")}>{t("appSettings.processThinking")}</span>
                 <div className="settings-choice-group" role="radiogroup" onKeyDown={handleRadioGroupKeyDown} aria-label={t("appSettings.processThinking")}>
                   <button
@@ -652,6 +653,29 @@ export function SettingsPanel({
     enterPhoneLevel("section");
   };
 
+  const [destination, setDestination] = useState<SettingsDestination | null>(null);
+  useLayoutEffect(() => {
+    if (!destination) return;
+    setDestination(null);
+    const host = mainRef.current?.querySelector<HTMLElement>(".settings-section-host:not([hidden])");
+    if (!host || section !== destination.section) return;
+    const match = destination.selector ? host.querySelector<HTMLElement>(destination.selector) : null;
+    // Focus a row, not a switch or text box: navigation must not change a value or open a phone keyboard.
+    const target = match?.closest<HTMLElement>(".settings-chat-option, .settings-option, .settings-general-section")
+      ?? host.querySelector<HTMLElement>(".settings-general-title") ?? host;
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    if (target !== host) target.scrollIntoView({ block: "center", inline: "nearest" });
+  }, [destination, section]);
+  const search = (
+    <SettingsSearch sections={sections} hasProject={Boolean(cwd)} onNavigate={(result) => {
+      if (!cwd && settingsSectionRequiresProject(result.section)) return;
+      if (isPhone) openSectionFromHome(result.section);
+      else activateSection(result.section);
+      setDestination(result);
+    }} />
+  );
+
   const moveSectionFocus = (event: ReactKeyboardEvent<HTMLElement>) => {
     const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>(".settings-section-tab:not(:disabled)"));
     const current = tabs.indexOf(document.activeElement as HTMLButtonElement);
@@ -712,6 +736,7 @@ export function SettingsPanel({
               ? t("settings.title")
               : phone.level === "section" ? sectionLabel : detailTitle}
           </strong>
+          {!isPhone && search}
           <nav aria-label={t("settings.title")} className="settings-section-tabs" onKeyDown={moveSectionFocus}>
             {sections.map((item) => {
               const selected = section === item.id;
@@ -740,6 +765,7 @@ export function SettingsPanel({
         <div ref={mainRef} className="settings-dialog-main">
           {isPhone && phone.level === "home" && (
             <nav aria-label={t("settings.title")} className="settings-phone-home">
+              {search}
               {sections.map((item) => {
                 const disabled = item.requiresProject && !cwd;
                 return (

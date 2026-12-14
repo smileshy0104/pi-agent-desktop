@@ -207,6 +207,10 @@ Pinned and archived sessions and chats, pinned projects and archived projects ar
 - A signed desktop update installs and relaunches the app, so `AppUpdatesSection` reports `busy` up to `SettingsPanel`, which keeps backdrop clicks and Escape from dismissing the dialog mid-upgrade. That is the reason for the `onBusyChange` prop; don't drop it when refactoring the panel.
 - `UpdateReminder` opens the panel at `general`, where the update status now lives. `components/fork-extractions.test.mjs` pins that the update/desktop code stays in those fork-owned files instead of being regrouped into `SettingsPanel.tsx`.
 
+### Searching settings (#331)
+
+`SettingsSearch` lives in the desktop caption row or the phone's home list, outside the roving section navigation. Search indexes translated labels and aliases, never form values or credentials. Selecting a result reuses section activation and phone history; match the destination only inside the visible section host after React commits, and focus the row rather than activating a control. `AppCombobox.onPickOption` accepts prefiltered navigation results; omitting it keeps the free-text behavior of worktree completion. `E2E_BROWSER_CHANNEL=chrome node e2e/settings-controls.mjs` checks navigation without calling live services.
+
 ## Execution overview (#331)
 
 More → Execution overview opens a transient project viewer tab. Never persist it as a file. The portal target must stay empty in AppShell: removing fallback text there can clear the portal's first render. ChatWindow supplies the selected session's existing stream, turn anchors and dialogs, not a second SSE connection. The timer measures local observation only. The latest loaded turn counts results and live top-level calls once per ID; a call with no result or live event is not counted. Only successful `update_plan` calls with a structured `plan` list produce a checklist; the client neither installs a tool nor infers progress from prose. Child rows show direct subagents for the session, not side chats or only those from this turn.

@@ -52,7 +52,7 @@ export function AppearanceSettings() {
 
       <FontSettings />
 
-      <section className="settings-general-section">
+      <section className="settings-general-section" data-topic="css">
         <div className="settings-option-list"><div className="settings-option">
           <span className="settings-option-text"><span className="settings-option-title">{t("appSettings.customCss")}</span>
             <span className="settings-option-hint">{t("appSettings.customCssHint")}</span></span>

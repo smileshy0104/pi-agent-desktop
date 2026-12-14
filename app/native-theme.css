@@ -4941,7 +4941,7 @@ html.dark {
     min-width: 0;
     padding-left: 20px;
     overflow: hidden;
-    font-size: var(--fs-body);
+    font-size: var(--fs-title);
     font-weight: var(--fw-semibold);
     text-overflow: ellipsis;
   }
@@ -4978,7 +4978,8 @@ html.dark {
   }
 
   .settings-section-tab[aria-current="page"] {
-    background: var(--bg-selected);
+    background: var(--sidebar-selected);
+    color: var(--text);
     font-weight: var(--fw-medium);
   }
 
@@ -5073,6 +5074,82 @@ html.dark {
   }
 }
 
+/* Search lives outside the roving section list. Keep the platform caption
+   controls and the phone's Back / title / close row independent of it. */
+.settings-search {
+  grid-area: 1 / 2;
+  position: relative;
+  align-self: center;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  width: min(320px, 52%);
+  margin-inline-end: 60px;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-elevated);
+  color: var(--text-muted);
+}
+.settings-search:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.settings-search svg { flex: none; margin-inline-start: 10px; }
+.settings-search input {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-h-lg);
+  border: 0;
+  outline: none;
+  background: transparent;
+  padding: 0 var(--space-2);
+  color: var(--text);
+  font-size: var(--fs-body);
+}
+.settings-search input::placeholder { color: var(--text-dim); }
+.settings-search [role="status"] {
+  padding-inline-end: var(--space-2);
+  font-size: var(--fs-caption);
+}
+.settings-phone-home .settings-search {
+  box-sizing: border-box;
+  flex: none;
+  width: calc(100% - 32px);
+  margin: var(--space-3) var(--space-4) var(--space-1);
+  background: var(--bg-panel);
+}
+.settings-phone-home .settings-search input { height: 44px; font-size: 16px; }
+.settings-general :is(.settings-general-section, .settings-chat-option, .settings-option, .settings-general-title):focus {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-md);
+}
+.settings-general .settings-general-title {
+  font: var(--fw-semibold) var(--fs-page)/1.3 var(--font-display);
+  margin-block: 0 var(--space-6);
+  color: var(--text);
+}
+.settings-general .settings-general-heading {
+  font-size: var(--fs-label);
+  font-weight: var(--fw-semibold);
+  margin-block-end: var(--space-2);
+}
+.settings-general .settings-general-description {
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+}
+.settings-general :is(.settings-option-list, .settings-chat-options) {
+  border-radius: var(--radius-lg);
+}
+.settings-general .settings-general-section { scroll-margin-block: var(--space-4); }
+.settings-appearance .settings-theme-option { gap: 6px; }
+.settings-appearance .settings-font-preview {
+  padding: var(--space-4);
+  background: var(--bg-subtle);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+.settings-appearance .settings-font-preview code { color: var(--code-accent); }
+
 /* A narrow window: an icon rail, the title across the whole top row. */
 @media (min-width: 641px) and (max-width: 899px) {
   .settings-dialog-surface {
@@ -5081,7 +5158,8 @@ html.dark {
 
   .settings-dialog-title {
     grid-column: 1 / -1;
-    padding-right: 64px;
+    max-width: 34%;
+    padding-right: 0;
   }
 
   .settings-section-tab {
@@ -10365,11 +10443,9 @@ html.native-desktop :is(
 
 .settings-general-group-title {
   margin: 0;
-  color: var(--text-dim);
-  font-size: var(--fs-caption);
+  color: var(--text);
+  font-size: var(--fs-title);
   font-weight: var(--fw-semibold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 /* The intro card used to separate the page title from the first section. */
@@ -10722,6 +10798,8 @@ html.native-desktop :is(
   .settings-terminal-option { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .settings-font-custom input { font-size: 16px; }
   .settings-appearance .settings-theme-options { width: 100%; }
+  .settings-appearance-controls { padding: var(--space-3); }
+  .settings-general .settings-general-title { margin-block-end: var(--space-4); }
   .settings-appearance .settings-theme-option { flex: 1 1 0; padding-inline: 5px; gap: 0; }
   .settings-appearance .settings-theme-option svg { display: none; }
 }

@@ -169,6 +169,43 @@ try {
     await toolRows.nth(1).hover();assert.equal(await toolRows.nth(1).evaluate(el=>getComputedStyle(el).backgroundColor),toolFill);
     assert.deepEqual(errors,[]);await page.close();
   }
+  for (const [width, theme, locale, term] of [[1280, 'light', 'zh-CN', '主题'], [760, 'dark', 'en', 'theme'], [320, 'dark', 'zh-TW', '主題']]) {
+    const page = await browser.newPage({viewport:{width, height:780},colorScheme:theme,hasTouch:width===320});
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.addInitScript(locale => localStorage.setItem('pi-locale', locale), locale);
+    await page.goto(base+'/?section=general');
+    const back = page.locator('.settings-phone-back');
+    if (width === 320) await back.click();
+    const input = page.locator('.settings-search input');
+    await input.fill('not-a-setting-331');
+    await page.locator('.settings-search [role=status]').waitFor();
+    await input.press('Escape');
+    assert.equal(await input.inputValue(), '');
+    await input.fill(term);
+    await input.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+    assert.equal(await input.inputValue(), term, 'IME confirmation must not navigate');
+    await input.press('ArrowDown');
+    const option = page.locator('.app-combobox-menu [role=option][aria-selected=true]');
+    await option.waitFor();
+    const box = await option.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= width);
+    await page.screenshot({path:`${out}/search-${width}.png`, animations:'disabled'});
+    await input.press('Enter');
+    await page.locator('.settings-appearance-controls:focus').waitFor();
+    if (width === 320) await back.click();
+    await input.fill('proxy');
+    await page.locator('.app-combobox-menu [role=option]').first().click();
+    await page.locator('.network-proxy-section:focus').waitFor();
+    await page.screenshot({path:`${out}/proxy-${width}.png`,animations:'disabled'});
+    if (width === 320) await back.click();
+    await input.fill('font size');
+    await input.press('Enter');
+    await page.locator('.settings-chat-option:focus #settings-chat-content-font-size').waitFor();
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
   const touch = await browser.newPage({viewport:{width:390,height:900},hasTouch:true,isMobile:true});
   await touch.goto(base+'/?section=general');
   await touch.locator('.settings-language-option').first().waitFor();
