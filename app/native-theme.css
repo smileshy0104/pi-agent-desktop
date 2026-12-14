@@ -1,12 +1,15 @@
 /* Type scale: whole pixels, 11px floor (CJK strokes merge below it). micro =
    badges and chips, caption = secondary lines, small = controls and dense rows, body = list rows and prose,
-   title = dialog and panel headings. Add a tier before adding a size. */
+   label = workbench and card titles, title = dialog and panel headings,
+   page = full-page headings. Chat typography follows the user's own size. */
 :root {
   --fs-micro: 11px;
   --fs-caption: 12px;
   --fs-small: 12px;
   --fs-body: 13px;
-  --fs-title: 15px;
+  --fs-label: 14px;
+  --fs-title: 16px;
+  --fs-page: 22px;
   /* Weights: four tiers only. PingFang SC ships 400/500/600 (no 650), and
      font-synthesis is off, so an in-between weight renders Latin and CJK at
      different weights in one line. */
@@ -472,7 +475,7 @@
 .sidebar-project-context-menu .sidebar-project-context-menu-confirm-actions .sidebar-project-context-menu-danger {
   border-color: transparent;
   background: var(--danger);
-  color: #fff;
+  color: var(--accent-contrast);
   font-weight: var(--fw-semibold);
 }
 .sidebar-project-context-menu .sidebar-project-context-menu-confirm-actions .sidebar-project-context-menu-primary {
@@ -492,8 +495,8 @@
   color: var(--accent-contrast) !important;
 }
 .sidebar-project-context-menu .sidebar-project-context-menu-confirm-actions .sidebar-project-context-menu-danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--danger) 86%, var(--bg)) !important;
-  color: #fff !important;
+  background: color-mix(in srgb, var(--danger) 94%, var(--bg)) !important;
+  color: var(--accent-contrast) !important;
 }
 .sidebar-project-context-menu-hint.sidebar-project-context-menu-error {
   color: var(--danger);
@@ -680,7 +683,7 @@
   max-width: none;
   height: min(700px, calc(100dvh - 96px));
   max-height: none;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
 }
 
 /* Wide dialogs: split the sections into two explicit columns so the General
@@ -1066,12 +1069,12 @@
   /* Light/dark palette and default background, mapped to Pi's existing roles.
      Palette attribution and license: public/THIRD_PARTY_NOTICES.txt.
      Small labels use a darker shade of the same gray so
-     they stay readable on selected rows and the tinted sidebar. */
-  --bg: #f0f0f1;
-  --bg-panel: #f0f0f1;
-  --bg-hover: rgba(0, 0, 0, 0.04);
-  --bg-selected: rgba(0, 0, 0, 0.07);
-  --sidebar-selected: rgba(0, 0, 0, 0.08);
+     they stay readable on both selected rows and the neutral sidebar. */
+  --bg: #f6f6f8;
+  --bg-panel: var(--bg);
+  --bg-hover: rgba(0, 0, 0, 0.045);
+  --bg-selected: rgba(0, 0, 0, 0.085);
+  --sidebar-selected: color-mix(in srgb, var(--menu-selection-color) 10%, var(--bg-panel));
   /* Two edge tiers: --border outlines a surface (cards, inputs, code blocks);
      --separator divides rows inside one. A hairline is 0.5px on retina, so
      both sit well above the 7% a full pixel would need. */
@@ -1082,31 +1085,31 @@
   --workbench-bg: #ffffff;
   --surface-muted: rgba(255, 255, 255, 0.64);
   --surface-elevated: #ffffff;
-  --text: #1d1d1f;
-  --text-muted: #5f5f63;
-  --text-dim: #6e6e73;
-  --text-meta: #5f5f63;
-  --accent: #1d1d1f;
+  --text: #1d1d20;
+  --text-muted: #55565b;
+  --text-dim: #686970;
+  --text-meta: var(--text-muted);
+  --accent: var(--text);
   --accent-hover: #3a3a3c;
   --accent-contrast: #ffffff;
   --accent-soft: rgba(29, 29, 31, 0.08);
   --accent-border: rgba(29, 29, 31, 0.22);
   --menu-selection-color: #3b6cf6;
-  --focus-ring: rgba(59, 108, 246, 0.55);
+  --focus-ring: rgba(59, 108, 246, 0.88);
   --selection: rgba(59, 108, 246, 0.22);
-  --danger: #d93a35;
-  --success: #22863a;
-  --warning: #a5680d;
+  --danger: #b63f4e;
+  --success: #0c7652;
+  --warning: #905509;
   --info: #315bd2;
-  --user-bg: rgba(0, 0, 0, 0.045);
+  --user-bg: rgba(0, 0, 0, 0.055);
   --assistant-bg: transparent;
-  --tool-bg: rgba(0, 0, 0, 0.04);
-  --bg-subtle: rgba(0, 0, 0, 0.04);
+  --tool-bg: var(--bg-subtle);
+  --bg-subtle: rgba(0, 0, 0, 0.035);
   --scroll-thumb: rgba(110, 110, 110, 0.3);
   /* Syntax colours (lib/code-theme.ts): one muted blue, one muted warm tone. */
   --code-accent: #3f5f8f;
   --code-warm: #8a5a2e;
-  --code-comment: #8e8e93;
+  --code-comment: var(--text-dim);
 
   /* Typography. "Noto Sans SC" backstops CJK on Linux builds (deb target in
      release.yml), which this stack otherwise has no CJK fallback for once it
@@ -1128,6 +1131,12 @@
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;
+  /* Shared rhythm for form actions, cards and full-page sections. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
   /* Control heights: sm = inline and dense actions, md = toolbar chips and
      settings buttons, lg = primary actions and inputs. Coarse pointers lift
      targets to 44px separately. */
@@ -1150,12 +1159,12 @@
   --z-toast: 1200;    /* context menus and reminders above dialogs */
   --z-menu: 2400;     /* option menus opened from inside a dialog */
   --shadow-control: 0 1px 2px rgba(0, 0, 0, 0.045);
-  --shadow-composer: 0 1px 2px rgba(0, 0, 0, 0.06),
-    0 12px 32px rgba(0, 0, 0, 0.08);
-  --shadow-popover: 0 16px 44px rgba(0, 0, 0, 0.14),
-    0 2px 8px rgba(0, 0, 0, 0.06);
-  --shadow-dialog: 0 28px 80px rgba(0, 0, 0, 0.22),
-    0 4px 16px rgba(0, 0, 0, 0.08);
+  --shadow-composer: 0 2px 5px rgba(0, 0, 0, 0.03),
+    0 6px 28px rgba(0, 0, 0, 0.055);
+  --shadow-popover: 0 12px 40px rgba(0, 0, 0, 0.11),
+    0 2px 7px rgba(0, 0, 0, 0.055);
+  --shadow-dialog: 0 24px 68px rgba(0, 0, 0, 0.18),
+    0 4px 14px rgba(0, 0, 0, 0.07);
   --ease-native: cubic-bezier(0.2, 0.75, 0.25, 1);
   --ease-sheet: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -1163,50 +1172,48 @@
 html.dark {
   color-scheme: dark;
   --bg: #19191a;
-  --bg-panel: #19191a;
-  --bg-hover: rgba(255, 255, 255, 0.05);
-  --bg-selected: rgba(255, 255, 255, 0.10);
-  --sidebar-selected: rgba(255, 255, 255, 0.10);
+  --bg-panel: var(--bg);
+  --bg-hover: rgba(255, 255, 255, 0.065);
+  --bg-selected: rgba(255, 255, 255, 0.12);
+  --sidebar-selected: color-mix(in srgb, var(--menu-selection-color) 22%, var(--bg-panel));
   --border: rgba(255, 255, 255, 0.14);
   --separator: rgba(255, 255, 255, 0.09);
   --surface: #242424;
   --workbench-bg: #242424;
   --surface-muted: rgba(36, 36, 36, 0.72);
   --surface-elevated: #262626;
-  --text: #ececec;
-  --text-muted: #a8a8ad;
-  --text-dim: #8a8a8e;
-  --text-meta: #a8a8ad;
-  --accent: #ececec;
+  --text: #efeff3;
+  --text-muted: #c0c0c5;
+  --text-dim: #a0a0a6;
+  --accent: var(--text);
   --accent-hover: #ffffff;
   --accent-contrast: #161616;
   --accent-soft: rgba(245, 245, 247, 0.14);
   --accent-border: rgba(245, 245, 247, 0.3);
   --menu-selection-color: #6b93ff;
-  --focus-ring: rgba(107, 147, 255, 0.65);
+  --focus-ring: rgba(107, 147, 255, 0.88);
   --selection: rgba(107, 147, 255, 0.3);
-  --danger: #ff6961;
-  --success: #4fd17a;
-  --warning: #f0a33a;
+  --danger: #ff95a1;
+  --success: #68d5ab;
+  --warning: #ffce86;
   --info: #6b93ff;
   --user-bg: rgba(255, 255, 255, 0.07);
   --assistant-bg: transparent;
-  --tool-bg: rgba(255, 255, 255, 0.06);
-  --bg-subtle: rgba(255, 255, 255, 0.06);
+  --tool-bg: var(--bg-subtle);
+  --bg-subtle: rgba(255, 255, 255, 0.05);
   --scroll-thumb: rgba(169, 169, 169, 0.3);
   --code-accent: #8fb0dc;
   --code-warm: #cfa77c;
-  --code-comment: #8a8a8e;
   --shadow-control: 0 1px 2px rgba(0, 0, 0, 0.24);
-  --shadow-composer: 0 1px 2px rgba(0, 0, 0, 0.28),
-    0 14px 36px rgba(0, 0, 0, 0.3);
-  --shadow-popover: 0 18px 48px rgba(0, 0, 0, 0.42),
-    0 2px 8px rgba(0, 0, 0, 0.28);
-  --shadow-dialog: 0 30px 90px rgba(0, 0, 0, 0.58),
-    0 4px 18px rgba(0, 0, 0, 0.36);
+  --shadow-composer: 0 2px 5px rgba(0, 0, 0, 0.18),
+    0 6px 28px rgba(0, 0, 0, 0.22);
+  --shadow-popover: 0 16px 48px rgba(0, 0, 0, 0.32),
+    0 2px 8px rgba(0, 0, 0, 0.20);
+  --shadow-dialog: 0 24px 68px rgba(0, 0, 0, 0.46),
+    0 4px 14px rgba(0, 0, 0, 0.28);
 }
 
-/* Selection and focus use the same blue in every platform/theme.
+/* Selection and focus share the system accent (blue fallback).
    The primary action retains a neutral foreground/background pair. */
 
 /* Keep the conversation navigator visually compact: its markers cluster at
@@ -2209,10 +2216,10 @@ html.dark .sidebar-view-switcher-thumb {
 
 .sidebar-search-input:focus,
 .sidebar-search-input:focus-visible {
-  border-color: var(--accent-border);
+  border-color: var(--menu-selection-color);
   background: var(--surface);
-  outline: none;
-  box-shadow: none;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
 }
 
 .sidebar-search-clear {
@@ -2919,8 +2926,7 @@ html.dark .sidebar-view-switcher-thumb {
   }
 }
 
-/* Secondary sidebar text (timestamps, counts, section label) sat at ~3.9:1 on
-   the panel; scoped here so the global --text-dim keeps its role elsewhere. */
+/* Keep sidebar metadata readable against the panel and the selected session. */
 html:not(.dark) .app-sidebar {
   --text-dim: var(--text-muted);
 }
@@ -2929,8 +2935,7 @@ html:not(.dark) .app-sidebar {
   background: var(--sidebar-selected) !important;
 }
 
-/* On the selection fill the timestamp measured 3.8:1; the inline color on the
-   span needs !important to be replaced. */
+/* The timestamp's inline color needs !important to be replaced. */
 html:not(.dark) .session-item.is-selected .session-item-time {
   color: var(--text-muted) !important;
 }
@@ -3376,7 +3381,7 @@ html:not(.dark) .session-item.is-selected .session-item-time {
 
 /* The top-bar "More" panels (session stats, system prompt, agents, tools)
    sit over chat content — keep all four fully opaque and on one surface
-   (unlike --bg-panel, which is intentionally translucent for the chrome). */
+   distinct from the recessed window chrome. */
 .session-info-popover,
 .system-prompt-panel,
 .tool-definitions-panel,
@@ -3406,14 +3411,12 @@ html:not(.dark) .session-item.is-selected .session-item-time {
   overflow: hidden;
   color: var(--text);
   font-family: var(--font-display);
-  font-size: var(--fs-body);
+  font-size: var(--fs-label);
   font-weight: var(--fw-semibold);
   letter-spacing: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-
 
 .app-topbar-title > small {
   min-width: 0;
@@ -3679,8 +3682,8 @@ html:not(.dark) .session-item.is-selected .session-item-time {
 /* One menu surface for settings, topbar actions and composer selectors. */
 :root {
   /* Choice geometry: Settings' inset/radius, Config's separation. */
-  --choice-inset: 8px;
-  --choice-row-gap: 4px;
+  --choice-inset: var(--space-2);
+  --choice-row-gap: var(--space-1);
   --choice-row-radius: 5px;
   --segment-inset: var(--choice-row-gap);
   --segment-gap: var(--choice-row-gap);
@@ -3751,7 +3754,7 @@ html.dark {
 /* One compact segmented control: tight, even inset; concentric corners;
    a soft raised selection rather than another dark block inside a gray one. */
 :is(.settings-theme-options, .settings-language-options, .settings-send-mode-options,
-    .settings-choice-group, .config-scope-switch, .file-viewer-mode-switch) {
+    .settings-choice-group, .config-scope-switch, .file-viewer-mode-switch, .task-seg) {
   height: auto;
   padding: var(--segment-inset);
   gap: var(--segment-gap);
@@ -3761,7 +3764,7 @@ html.dark {
   overflow: visible;
 }
 :is(.settings-theme-options, .settings-language-options, .settings-send-mode-options,
-    .settings-choice-group, .config-scope-switch, .file-viewer-mode-switch) > :is(label, button) {
+    .settings-choice-group, .config-scope-switch, .file-viewer-mode-switch, .task-seg) > :is(label, button) {
   position: relative;
   display: flex;
   align-items: center;
@@ -3781,36 +3784,38 @@ html.dark {
   transition: background-color var(--dur-fast) var(--ease-native), color var(--dur-fast) var(--ease-native), box-shadow var(--dur-fast) var(--ease-native);
 }
 :is(.settings-theme-options, .settings-language-options, .settings-send-mode-options,
-    .settings-choice-group, .config-scope-switch, .file-viewer-mode-switch) > :is(label, button):not(:disabled, [aria-checked="true"], [aria-pressed="true"], :has(input:checked)):hover {
+    .settings-choice-group, .config-scope-switch, .file-viewer-mode-switch, .task-seg) > :is(label, button):not(:disabled, [aria-checked="true"], [aria-pressed="true"], :has(input:checked)):hover {
   background: var(--bg-hover);
   color: var(--text);
 }
 :is(.settings-theme-options, .settings-language-options, .settings-send-mode-options,
-    .settings-choice-group, .config-scope-switch, .file-viewer-mode-switch) > :is([aria-checked="true"], [aria-pressed="true"], :has(input:checked)) {
+    .settings-choice-group, .config-scope-switch, .file-viewer-mode-switch, .task-seg) > :is([aria-checked="true"], [aria-pressed="true"], :has(input:checked)) {
   background: var(--segment-selected);
   box-shadow: var(--shadow-control);
   color: var(--text);
   font-weight: var(--fw-semibold);
 }
 :is(.settings-theme-options, .settings-language-options, .settings-send-mode-options,
-    .settings-choice-group, .config-scope-switch, .file-viewer-mode-switch) > :is(:focus-visible, :has(input:focus-visible)) {
+    .settings-choice-group, .config-scope-switch, .file-viewer-mode-switch, .task-seg) > :is(:focus-visible, :has(input:focus-visible)) {
   outline: 2px solid var(--menu-focus-ring);
   outline-offset: -2px;
 }
 .config-scope-switch.is-small { border-radius: var(--segment-radius); }
 .config-scope-switch .config-scope-switch-option { border: 0; }
+.task-seg.is-small > button,
 .config-scope-switch.is-small .config-scope-switch-option {
   min-height: var(--control-h-sm);
   padding: 2px 10px;
-  color: var(--text-muted);
 }
+.config-scope-switch.is-small .config-scope-switch-option { color: var(--text-muted); }
 .config-scope-switch.is-small .config-scope-switch-option[aria-pressed="true"] { color: var(--text); }
 @media (pointer: coarse) {
   .config-sidebar-item,
   .config-list-action-button,
   .config-scope-switch.is-small .config-scope-switch-option,
+  .task-seg.is-small > button,
   :is(.settings-theme-options, .settings-language-options, .settings-send-mode-options,
-      .settings-choice-group, .config-scope-switch, .file-viewer-mode-switch) > :is(label, button) { min-height: 44px; }
+      .settings-choice-group, .config-scope-switch, .file-viewer-mode-switch, .task-seg) > :is(label, button) { min-height: 44px; }
 }
 
 .app-menu {
@@ -4190,7 +4195,7 @@ html.dark {
 
 .native-modal {
   border: var(--hairline) solid var(--border) !important;
-  border-radius: var(--radius-lg) !important;
+  border-radius: var(--radius-xl) !important;
   background: var(--surface-elevated) !important;
   box-shadow: var(--shadow-dialog) !important;
   animation: native-modal-in var(--dur-base) var(--ease-sheet) both;
@@ -4198,7 +4203,7 @@ html.dark {
 
 .native-modal-header {
   min-height: 52px;
-  padding: 14px 18px !important;
+  padding: var(--space-3) var(--space-4) !important;
   border-bottom: var(--hairline) solid var(--separator) !important;
   background: color-mix(in srgb, var(--surface-elevated) 92%, var(--bg));
 }
@@ -4346,10 +4351,10 @@ html.dark {
 .native-button {
   display: inline-flex !important;
   min-height: var(--control-height);
-  padding: 0 13px !important;
+  padding: 0 var(--space-3) !important;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--space-2);
   border: var(--hairline) solid var(--border) !important;
   border-radius: var(--radius-md) !important;
   background: var(--surface-muted) !important;
@@ -4399,7 +4404,7 @@ html.dark {
 .native-button-primary:hover:not(:disabled) {
   border-color: transparent !important;
   background: var(--accent-hover) !important;
-  color: #fff !important;
+  color: var(--accent-contrast) !important;
 }
 
 .native-button-primary:disabled {
@@ -4410,7 +4415,7 @@ html.dark {
 
 .native-button-primary.is-success {
   background: var(--success) !important;
-  color: #fff !important;
+  color: var(--accent-contrast) !important;
 }
 
 .native-button.is-success:not(.native-button-primary) {
@@ -8470,11 +8475,11 @@ span.linenumber {
   width: 100%;
   max-width: 880px;
   margin: 0 auto;
-  padding: 28px 24px 56px;
+  padding: var(--space-6) var(--space-6) 56px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--space-6);
 }
 
 .scheduled-header {
@@ -8488,7 +8493,7 @@ span.linenumber {
 .scheduled-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: var(--fs-page);
   font-weight: var(--fw-semibold);
   letter-spacing: 0;
 }
@@ -8612,7 +8617,7 @@ span.linenumber {
 /* Buttons and inputs */
 .scheduled-button {
   height: var(--control-height);
-  padding: 0 14px;
+  padding: 0 var(--space-3);
   border: var(--hairline) solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -8688,9 +8693,9 @@ span.linenumber {
 .scheduled-card {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
-  padding: 12px 14px;
+  padding: var(--space-3) var(--space-4);
   box-sizing: border-box;
   border: var(--hairline) solid var(--border);
   border-radius: var(--radius-lg);
@@ -8708,11 +8713,11 @@ span.linenumber {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-1);
 }
 
 .scheduled-card-name {
-  font-size: var(--fs-body);
+  font-size: var(--fs-label);
   font-weight: var(--fw-semibold);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -10683,7 +10688,7 @@ html.native-desktop :is(
 .project-trust-button.is-danger {
   background: var(--danger);
   border-color: var(--danger);
-  color: #fff;
+  color: var(--accent-contrast);
 }
 
 /* Above the composer: the model asked for a shell this chat does not have. */
@@ -10717,8 +10722,8 @@ html.native-desktop :is(
   border: 0;
   border-radius: var(--radius-md);
   background: var(--accent);
-  color: #fff;
-  font-size: 12px;
+  color: var(--accent-contrast);
+  font-size: var(--fs-caption);
   font-weight: var(--fw-semibold);
   cursor: pointer;
 }
@@ -10740,7 +10745,7 @@ html.native-desktop :is(
   :root,
   html.dark {
     --menu-selection-color: AccentColor;
-    --focus-ring: color-mix(in srgb, AccentColor 60%, transparent);
+    --focus-ring: color-mix(in srgb, AccentColor 60%, var(--text));
     --selection: color-mix(in srgb, AccentColor 26%, transparent);
     --info: AccentColor;
   }
@@ -11180,7 +11185,7 @@ html.dark .artifacts-thumb[data-tone="data"] { --tone: #4fc1d6; }
 .tasks-status--failed { color: var(--danger); }
 
 .tasks-dot--attention { background: var(--warning); }
-.tasks-dot--running { background: var(--success); animation: scheduled-pulse 1.4s ease-in-out infinite; }
+.tasks-dot--running { background: var(--info); animation: scheduled-pulse 1.4s ease-in-out infinite; }
 .tasks-dot--failed { background: var(--danger); }
 .tasks-dot--done { background: var(--text-dim); }
 
@@ -11188,35 +11193,11 @@ html.dark .artifacts-thumb[data-tone="data"] { --tone: #4fc1d6; }
   .tasks-dot--running { animation: none; }
 }
 
-/* Tasks / Calendar switch (TasksView) and the calendar's Week / Month switch. */
+/* Task view and calendar range use the same segmented controls as Settings. */
 .task-seg {
   display: inline-flex;
   flex: none;
-  padding: 3px;
-  border-radius: var(--radius-md);
-  background: var(--bg-selected);
 }
-
-.task-seg > button {
-  padding: 4px 12px;
-  border: 0;
-  border-radius: calc(var(--radius-md) - 2px);
-  background: transparent;
-  color: var(--text-muted);
-  font-size: var(--fs-body);
-  cursor: pointer;
-}
-
-.task-seg > button:hover { color: var(--text); }
-
-.task-seg > button[aria-pressed="true"] {
-  background: var(--bg);
-  color: var(--text);
-  font-weight: var(--fw-semibold);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-}
-
-.task-seg.is-small > button { padding: 3px 10px; font-size: var(--fs-small); }
 
 /* Tasks page calendar (components/tasks/TaskCalendar.tsx): toolbar, grid,
    and a preview column beside it. Full width, unlike the list's 880px shell. */

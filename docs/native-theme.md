@@ -66,7 +66,7 @@ the intent described here.
 MIT license are retained in [third-party notices](../public/THIRD_PARTY_NOTICES.txt).
 Settings › Appearance separates light/dark/system
 mode; there is no background picker. The sidebar/canvas and Settings chrome share one flat, neutral
-`--canvas-background` (`--bg-panel`, `#f0f0f1` / `#19191a`); no gradients or tinted washes; reading surfaces stay white in light
+`--canvas-background` (`--bg-panel`, `#f6f6f8` / `#19191a`); no gradients or tinted washes; reading surfaces stay white in light
 mode and neutral graphite `#242424` in dark mode. Popovers are opaque white / `#262626`.
 The accent (`--menu-selection-color`) follows the system accent colour through the CSS `AccentColor`
 keyword, falling back to blue `#3b6cf6` / `#6b93ff` where unsupported. It is shared by selection pills, default stars,
@@ -74,8 +74,7 @@ settings switches/sliders, text selection and focus. Primary action fills retain
 neutral foreground/background pair. The semantic gray text is slightly darkened in light mode
 where needed: ordinary labels and metadata target 4.5:1, dim labels 3:1, and sidebar
 labels 4.5:1 on the canvas. Do not use faint decorative gray on small labels.
-Colors stay in `native-theme.css`; the 8px choice inset, 4px row gap, fonts and composer
-geometry are preserved.
+Colors stay in `native-theme.css`. Selected sessions mix the system accent into the panel, not the entire canvas. Use `--accent-contrast` on opaque primary, danger and success fills, including hover. Chat font preferences and composer geometry are independent of the 14px workbench label, 16px panel title and 22px page heading tiers. The shared `--space-*` scale counts 4px units.
 Edges come in two tiers: `--border` outlines a surface (cards, inputs, code blocks) and `--separator`
 divides rows inside one; both are set above a 7% black so the 0.5px retina hairline stays visible.
 Shadows are pure black, grays are neutral (no blue cast), radii use `--radius-sm/md/lg` and sizes `--fs-*`.
@@ -104,7 +103,7 @@ file in `scripts/inline-style-baseline.json`; after removing some, lower it with
 **Settings choices.** Config sidebars (Agents, Models, Skills, Plugins and MCP) reuse
 the 8px choice inset, 4px row gap and 5px row radius. Selected and hovered neighbors
 must remain separate; hovering the selected row must preserve its selected fill.
-Segmented controls (mode, language, send shortcut, Diff, scope and file/artifact view mode) share `--segment-*`:
+Segmented controls (mode, language, send shortcut, Diff, scope, task/calendar and file/artifact view mode) share `--segment-*`:
 4px inset and gap (both reference the settings row gap), 5px inner / 9px outer corners,
 and a quiet raised selected surface.
 Their normal height is 32px (24px for small scope controls); coarse pointers retain

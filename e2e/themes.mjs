@@ -29,7 +29,7 @@ function composite(color, base) {
   return [0, 1, 2].map((i) => [r, g, b][i] * a + base[i] * (1 - a));
 }
 
-function contrast(a, b, baseToken) {
+export function contrast(a, b, baseToken) {
   const base = composite(parseColor(baseToken), [255, 255, 255]);
   const resolve = (token) => composite(parseColor(token), base);
   const luminance = (rgb) => {
