@@ -174,8 +174,7 @@ Windows and a GNOME round close on Linux. Switches and sliders use the shared bl
 when on; buttons keep the neutral accent. Phone and ≤640px picker layouts are untouched.
 ⌘, / Ctrl+, opens it at the last section.
 
-**Chat.** The composer aligns with the message column. Markdown tables wrap within the panel
-instead of scrolling (this reverts upstream #650). While a run is busy, fork/navigate actions
+**Chat.** The composer aligns with the message column. Markdown tables wrap paths and prose within the panel. `MarkdownBody` marks short headings and numeric measurements such as `128 KB` as `data-compact-cell` without changing their text. Only tables too wide for those minimums scroll inside their wrapper. Verify with `node e2e/streaming-markdown.mjs`. While a run is busy, fork/navigate actions
 on user messages are hidden with CSS (`data-session-busy`), not props, so message memoization
 survives.
 
