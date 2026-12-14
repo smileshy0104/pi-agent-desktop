@@ -1941,6 +1941,19 @@ pre, code {
      that kept the GPU busy for as long as an agent ran (#199). */
 }
 
+/* Waiting, running and unread share the hidden bubble's slot so live changes
+   don't shift the title or the trailing actions. */
+.session-status {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.session-status.is-running { color: var(--info); }
+.session-status.is-waiting { color: var(--warning); }
+.session-status.is-unread { color: var(--success); }
+
 /* Sidebar activity indicators animate transform/opacity only, so they stay on
    the compositor. They were SVG SMIL animations (`animateTransform`, an
    animated `r`), which repaint on the main thread every frame (#199). */
@@ -1968,7 +1981,7 @@ pre, code {
    must share the 48px topbar's centre line. An 8px pad here pushed the theme
    and collapse buttons below the topbar's chips on Windows/Linux (#129). */
 .session-sidebar-header {
-  padding: 0 6px 4px !important;
+  padding: 0 10px var(--space-2) !important;
   border-bottom: 0 !important;
 }
 
@@ -2016,15 +2029,28 @@ pre, code {
   transform: scale(0.94);
 }
 
-/* Flat full-width header rows (New chat / folder / branch) — Claude Desktop
-   style: icon + label, no borders, hover shows a rounded highlight. */
+/* Keep New Session, search, workspace links and tree pills on the same inset. */
+.sidebar-workspace-links {
+  display: grid;
+  flex: none;
+  gap: 2px;
+  margin: 0 10px var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: var(--hairline) solid var(--separator);
+}
+.sidebar-workspace-links .sidebar-header-row {
+  min-width: 0;
+  color: var(--text-muted);
+}
+.sidebar-workspace-links .sidebar-header-row:is(:hover, .is-active) { color: var(--text); }
+.sidebar-workspace-links .sidebar-header-row.is-active { font-weight: var(--fw-semibold); }
 .sidebar-header-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   width: 100%;
-  height: 30px;
-  padding: 0 8px;
+  height: var(--control-h-lg);
+  padding: 0 var(--space-2);
   box-sizing: border-box;
   border: 0;
   border-radius: var(--radius-md);
@@ -2037,7 +2063,7 @@ pre, code {
   transition: background var(--dur-fast) var(--ease-native), color var(--dur-fast) var(--ease-native);
 }
 
-.sidebar-header-row:hover:not(:disabled):not([aria-disabled="true"]) {
+.sidebar-header-row:hover:not(.is-active, :disabled, [aria-disabled="true"]) {
   background: var(--bg-hover);
 }
 
@@ -2048,6 +2074,19 @@ pre, code {
 .sidebar-new-row {
   color: var(--accent);
   font-weight: var(--fw-semibold);
+  min-height: 36px;
+  background: var(--surface);
+  border: var(--hairline) solid var(--border);
+  box-shadow: var(--shadow-control);
+}
+.sidebar-new-shortcut {
+  margin-inline-start: auto;
+  font: var(--fs-caption) var(--font-ui);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .sidebar-new-shortcut { display: none; }
 }
 
 .sidebar-new-row:disabled {
@@ -2174,14 +2213,14 @@ html.dark .sidebar-view-switcher-thumb {
   transform: scale(0.97);
 }
 
-/* Sidebar search box between the view switcher and the chats/files list. */
+/* Session search sits immediately below New Session, outside the drag region. */
 .sidebar-search-wrap {
   position: relative;
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   gap: 4px;
-  margin: 0 10px 6px;
+  margin: 0 10px var(--space-2);
 }
 
 .sidebar-search-icon {
@@ -2195,8 +2234,8 @@ html.dark .sidebar-view-switcher-thumb {
   width: auto;
   min-width: 0;
   flex: 1 1 auto;
-  height: var(--control-h-md);
-  padding: 0 26px 0 26px;
+  height: var(--control-h-lg);
+  padding: 0 28px;
   border: var(--hairline) solid var(--separator);
   border-radius: var(--radius-md);
   background: var(--surface-muted);
@@ -2292,8 +2331,8 @@ html.dark .sidebar-view-switcher-thumb {
   color: var(--text-dim);
 }
 
-.sidebar-chats-header {
-  margin-top: 2px;
+.sidebar-project-tree-header:not(.sidebar-chats-header) {
+  margin-top: var(--space-2);
 }
 
 /* The section title doubles as the fold toggle, like a project row. */
@@ -2519,8 +2558,8 @@ html.dark .sidebar-view-switcher-thumb {
   background: var(--bg-hover);
 }
 
-.sidebar-project-tree-group.is-active .sidebar-project-tree-row {
-  font-weight: var(--fw-medium);
+.sidebar-project-tree-group.is-active .sidebar-project-tree-name {
+  font-weight: var(--fw-semibold);
 }
 
 .sidebar-project-tree-folder {
@@ -2534,7 +2573,7 @@ html.dark .sidebar-view-switcher-thumb {
 }
 
 .sidebar-project-tree-group.is-active .sidebar-project-tree-folder {
-  color: var(--accent);
+  color: var(--menu-selection-color);
 }
 
 .sidebar-project-tree-name {
@@ -2580,13 +2619,19 @@ html.dark .sidebar-view-switcher-thumb {
 }
 
 .sidebar-project-tree-chip.is-running {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: color-mix(in srgb, var(--info) 65%, var(--text));
+  background: color-mix(in srgb, var(--info) 12%, transparent);
+}
+
+.sidebar-project-tree-chip.is-waiting {
+  gap: 2px;
+  color: color-mix(in srgb, var(--warning) 70%, var(--text));
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
 }
 
 .sidebar-project-tree-chip.is-unread {
-  color: var(--menu-selection-color);
-  background: color-mix(in srgb, var(--menu-selection-color) 14%, transparent);
+  color: color-mix(in srgb, var(--success) 75%, var(--text));
+  background: color-mix(in srgb, var(--success) 12%, transparent);
 }
 
 /* Project header: folder + name at rest; "+" and "…" fade in over the row's
@@ -2665,6 +2710,10 @@ html.dark .sidebar-view-switcher-thumb {
 @media (pointer: coarse) {
   .app-sidebar .session-item { --session-row-height: 44px; }
   .app-sidebar .sidebar-header-row { height: 44px; }
+  .app-sidebar .sidebar-project-tree-header,
+  .app-sidebar .sidebar-search-input { height: 44px; }
+  .app-sidebar .sidebar-search-input { padding-right: 44px; }
+  .app-sidebar .sidebar-search-clear { width: 44px; height: 44px; right: 0; }
   .app-sidebar .sidebar-project-tree-row,
   .app-sidebar .sidebar-project-tree-row-main,
   .app-sidebar .sidebar-project-tree-show-more { min-height: 44px; }
@@ -2844,7 +2893,7 @@ html.dark .sidebar-view-switcher-thumb {
    Horizontal inset (10px) matches the view switcher and search box. */
 .session-item {
   --session-row-height: 28px;
-  --session-row-radius: 8px;
+  --session-row-radius: var(--radius-md);
   --session-action-inset: var(--choice-row-gap);
   width: calc(100% - 20px);
   height: var(--session-row-height) !important;
@@ -2933,6 +2982,22 @@ html:not(.dark) .app-sidebar {
 
 .app-sidebar .session-item.is-selected {
   background: var(--sidebar-selected) !important;
+}
+
+.app-sidebar .session-item.is-selected { position: relative; }
+
+/* The title and status glyph keep their positions; the selection mark sits
+   in the inset instead of taking space away from long or nested titles. */
+.app-sidebar .session-item.is-selected::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: calc(50% - 8px);
+  width: 3px;
+  height: 16px;
+  background: var(--menu-selection-color);
+  border-radius: var(--radius-xs);
+  pointer-events: none;
 }
 
 /* The timestamp's inline color needs !important to be replaced. */
@@ -8402,7 +8467,7 @@ span.linenumber {
    ========================================================================== */
 
 .sidebar-scheduled-row.is-active {
-  background: var(--bg-selected);
+  background: var(--sidebar-selected);
 }
 
 .sidebar-scheduled-label {

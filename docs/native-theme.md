@@ -125,7 +125,7 @@ the control. This applies to sidebar chrome buttons, the topbar actions, the pan
 right-panel header row and the file-panel expand button.
 
 **Sidebar.** It runs the full window height. On macOS its header hosts the traffic lights.
-- Header rows (New chat / folder / branch) are flat and full-width, Claude-Desktop style.
+- New Session, the search field and the Tasks / Scheduled / Artifacts group share the tree's 10px inset. The desktop shell alone shows the new-session shortcut. Search remains outside the titlebar drag region.
 - Refresh stays hidden until you hover the folder row.
 - Projects render as a Codex-style tree. Session rows are 28px, matching the view-switcher
   tabs. Project and session rows share one inset pill (10px margin, 8px radius); a project row
@@ -134,7 +134,7 @@ right-panel header row and the file-panel expand button.
   hidden chat glyph in layout so running / unread indicators land in the same slot.
 - The section label ("Projects") is sentence case, 12px semibold, not tracked capitals; row
   titles are Regular (400) even when selected.
-- A selected row has no accent ring: its border blends into the selected background.
+- A selected session has a short inset accent mark, not a ring. Waiting (exclamation), running (spinner) and unread (dot) share the same slot in that order. Folded groups prioritize waiting over running. Run `node e2e/sidebar-workspace.mjs` against synthetic data.
 - A row's "…" menu is always visible on touch devices.
 
 **Topbar.** There is one right-aligned toolbar group (history / branches / more). The "More"
