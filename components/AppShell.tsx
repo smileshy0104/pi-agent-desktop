@@ -755,6 +755,7 @@ export function AppShell() {
   // Files unmount when inactive; workspace terminals stay mounted until closed.
   const [fileTabs, setFileTabs] = useState<Tab[]>([]);
   const [executionSlot, setExecutionSlot] = useState<HTMLDivElement | null>(null);
+  const [reviewSlot, setReviewSlot] = useState<HTMLDivElement | null>(null);
   // The overview shares the viewer tab lifecycle but never denotes a file on disk.
   const persistedFileTabs = useMemo(() => fileTabs.filter(tab => tab.kind !== "execution"), [fileTabs]);
   const [activeFileTabId, setActiveFileTabId] = useState<string | null>(null);
@@ -3243,6 +3244,13 @@ export function AppShell() {
                 onSelect: (child) => { handleSelectSession(child); handleRightPanelClose(); },
                 onReturn: handleRightPanelClose,
               } : undefined}
+              reviewTarget={selectedSession && !isChatWorkspaceActive ? {
+                slot: rightPanelOpen ? reviewSlot : null,
+                activePath: activeFileTab?.sourceSessionId === selectedSession.id ? activeFileTab.filePath : undefined,
+                openDiff: (path) => handleOpenFile(path, getFileName(path), {
+                  sourceSessionId: selectedSession.id, modeHint: "diff",
+                }),
+              } : undefined}
               workspaceKind={activeWorkspaceKind}
               searchTarget={searchTarget?.sessionId === selectedSession?.id ? searchTarget : null}
               onSearchTargetHandled={handleSearchTargetHandled}
@@ -3603,6 +3611,7 @@ export function AppShell() {
         {/* Only the active viewer is mounted. Lightweight per-tab state is restored on activation. */}
         <div ref={panelBodyRef} className="right-panel-body" style={{ flex: 1, minHeight: 0, display: "flex", overflow: "hidden", paddingBottom: "env(safe-area-inset-bottom)" }}>
         <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+          {activeFileTab?.filePath && !activeFileTab.kind && <div className="turn-review-slot" ref={setReviewSlot} />}
           {activeSideTab ? (
             <div className="session-chat-panel" key={activeSideTab.sessionId}>
               <SessionChatPanel

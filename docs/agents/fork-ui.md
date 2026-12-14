@@ -213,6 +213,10 @@ More → Execution overview opens a transient project viewer tab. Never persist 
 
 Run `E2E_BROWSER_CHANNEL=chrome node e2e/execution-overview.mjs` against the running dev server; the browser intercepts API requests and uses synthetic sessions.
 
+## Latest-turn review (#331)
+
+`ChatWindow` renders `tasks/TurnSummary` only for the last fully loaded project turn with tool activity and a persisted terminal assistant entry. Count confirmed results separately from proposals, sum only recorded assistant model costs (unknown for missing or zero pricing), and measure only from a stored user timestamp to the last request time plus its recorded duration. Stop, errors and truncation are not a successful completion. `extractTurnWrittenFiles` receives only this turn's calls and final results. Its paths identify review targets, not the provenance of every line in the live workspace diff. Explicit review opens the existing viewer with `modeHint: "diff"`; its normal source fallback and file authorization still apply. Manual checks belong to the mounted session and final entry only, not a persisted approval of any version of the file.
+
 ## Topbar, chat column, and right panel — who contains whom
 Upstream segment D (0e36743) restructured `AppShell.tsx`'s main region in ways this fork's layout cannot survive; all three are pinned by `components/AppShell.right-panel-row.test.mjs`:
 

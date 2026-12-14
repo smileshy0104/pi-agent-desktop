@@ -30,6 +30,8 @@ import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { phaseLabel } from "@/lib/chat-phase-label";
 import { ExecutionOverview, type ExecutionTarget } from "./tasks/ExecutionOverview";
+import { TurnSummary, type ReviewTarget } from "./tasks/TurnSummary";
+import { summarizeTurn } from "./tasks/turn-summary";
 import { useAgentSession, type AgentEndInfo, type NoticeItem } from "@/hooks/useAgentSession";
 import { useDragDrop } from "@/hooks/useDragDrop";
 import { useScrollbarVisibility } from "@/hooks/useScrollbarVisibility";
@@ -59,6 +61,7 @@ import { visibleExtensionWidgets } from "@/lib/extension-widgets";
 interface Props {
   session: SessionInfo | null;
   executionTarget?: ExecutionTarget;
+  reviewTarget?: ReviewTarget;
   workspaceKind?: SessionWorkspaceKind;
   searchTarget?: { sessionId: string; entryId: string; blockIndex?: number } | null;
   onSearchTargetHandled?: (target: { sessionId: string; entryId: string }) => void;
@@ -300,7 +303,7 @@ function ProcessDetailsGroup({ messageCount, toolCallCount, defaultExpanded = fa
   );
 }
 
-export function ChatWindow({ session, executionTarget, workspaceKind, searchTarget, onSearchTargetHandled, initialScrollPosition, onScrollPositionChange, sessionRunning, newSessionCwd, newSessionDraftKey, onAgentEnd, onSessionEnded, onAttentionNeeded, onSessionCreated, onSessionForked, modelsRefreshKey, workspaceUnavailable, onRecheckWorkspace, chatInputRef, onBranchDataChange, onSystemPromptChange, onSystemToolsChange, onSystemInfoLoaderChange, onSessionStatsChange, onSessionStatsPanelOpen, onOpenSettings, onOpenModelsConfig, onContextUsageChange, onOpenFile, onOpenSession, panel = false, onSideSession, onSelectProject, projectOptions, onProjectChange, onProjectFilesImported, quoteSelectionEnabled = true, conversationNavigatorEnabled = true, initialPrompt, onInitialPromptConsumed, soundEnabled = true, playDoneSound = () => {}, unlockAudio }: Props) {
+export function ChatWindow({ session, executionTarget, reviewTarget, workspaceKind, searchTarget, onSearchTargetHandled, initialScrollPosition, onScrollPositionChange, sessionRunning, newSessionCwd, newSessionDraftKey, onAgentEnd, onSessionEnded, onAttentionNeeded, onSessionCreated, onSessionForked, modelsRefreshKey, workspaceUnavailable, onRecheckWorkspace, chatInputRef, onBranchDataChange, onSystemPromptChange, onSystemToolsChange, onSystemInfoLoaderChange, onSessionStatsChange, onSessionStatsPanelOpen, onOpenSettings, onOpenModelsConfig, onContextUsageChange, onOpenFile, onOpenSession, panel = false, onSideSession, onSelectProject, projectOptions, onProjectChange, onProjectFilesImported, quoteSelectionEnabled = true, conversationNavigatorEnabled = true, initialPrompt, onInitialPromptConsumed, soundEnabled = true, playDoneSound = () => {}, unlockAudio }: Props) {
   const { t } = useI18n();
   const isMobile = useIsMobile();
   const chatOnly = workspaceKind === "chat" || session?.workspaceKind === "chat";
@@ -980,6 +983,10 @@ export function ChatWindow({ session, executionTarget, workspaceKind, searchTarg
     return map;
   }, [activeToolResults, messages]);
   const inputHistory = useMemo(() => buildComposerHistory(messages), [messages]);
+  const reviewCwd = reviewTarget && session && !chatOnly && !panel && !loading && !sessionBusy
+    && !streamState.isStreaming && !isCompacting && !retryInfo ? session.cwd : undefined;
+  const summary = useMemo(() => reviewCwd ? summarizeTurn(messages, turnAnchors, entryIds, reviewCwd) : null,
+    [reviewCwd, messages, turnAnchors, entryIds]);
 
   const isEmptyNew = isNew && !loading && !error && messages.length === 0 && !streamState.isStreaming && !sessionBusy;
   useScrollbarVisibility(scrollContainerRef, Boolean(session?.id) || !isEmptyNew);
@@ -1731,6 +1738,9 @@ export function ChatWindow({ session, executionTarget, workspaceKind, searchTarg
               />
             )}
 
+            {summary && reviewTarget && session && (
+              <TurnSummary key={`${session.id}:${summary.id}`} summary={summary} review={reviewTarget} cwd={session.cwd} />
+            )}
             <div ref={promptAnchorSpacerRef} aria-hidden="true" />
             <div ref={composerOverlaySpacerRef} aria-hidden="true" />
             </div>

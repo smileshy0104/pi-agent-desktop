@@ -18,6 +18,15 @@ const messages = [{role:'user',content:'分析登录流程并验证变更。'},
   {role:'toolResult',toolCallId:'p',toolName:'update_plan',content:[{type:'text',text:'OK'}],durationMs:40},
   {role:'assistant',model:'fixture',provider:'test',content:[{type:'toolCall',toolCallId:'r',toolName:'read',input:{path:'auth.ts'}}]},
   {role:'toolResult',toolCallId:'r',toolName:'read',content:[{type:'text',text:'OK'}],durationMs:129}];
+const usage = { input: 100, output: 50, cacheRead: 0, cacheWrite: 0, cost: { total: 0.02 } };
+const reviewHistory = [
+  { role: 'user', content: '更新登录模块和测试。', timestamp: 1000 },
+  { role: 'assistant', model: 'fixture', provider: 'test', usage, content: ['auth.ts', 'auth.test.ts'].map(path =>
+    ({ type: 'toolCall', toolName: 'write', toolCallId: path, input: { path, content: 'export const ok = true;' } })) },
+  ...['auth.ts', 'auth.test.ts'].map(path => ({ role: 'toolResult', toolName: 'write', toolCallId: path, content: [{ type: 'text', text: 'OK' }] })),
+  { role: 'assistant', model: 'fixture', provider: 'test', usage, timestamp: 8000, durationMs: 1000, stopReason: 'stop',
+    content: [{ type: 'text', text: '已更新登录模块和测试文件。' }] },
+];
 const browser = await chromium.launch({channel:process.env.E2E_BROWSER_CHANNEL});
 try {
   for (const [width,theme] of [[1360,'light'],[390,'dark']]) {
@@ -38,10 +47,17 @@ try {
         }
       };
     });
+    let review = false;
     await page.route('**/api/**', route => {
       const path = new URL(route.request().url()).pathname;
       const info = sessions.find(s=>path === '/api/sessions/'+s.id);
-      const history = info?.id === 'root' ? messages : [{role:'user',content:'另一条会话'}];
+      const history = info?.id === 'root' ? (review ? reviewHistory : messages) : [{role:'user',content:'另一条会话'}];
+      if (path.startsWith('/api/files/')) return route.fulfill({json:{content:'export const ok = true;',size:23,truncated:false}});
+      if (path === '/api/git/diff') {
+        const file = new URL(route.request().url()).searchParams.get('path');
+        return route.fulfill({json: file === `${cwd}/auth.ts` ? {supported:true,status:'modified',
+          patch:'--- a/auth.ts\n+++ b/auth.ts\n@@ -1 +1 @@\n-export const ok = false;\n+export const ok = true;\n'} : {supported:false}});
+      }
       const json = path === '/api/sessions' ? {sessions,sessionListVersion:1,runningSessionIds:[]}
         : info ? {info,sessionId:info.id,filePath:info.path,tree:[],leafId:null,context:{messages:history,entryIds:history.map((_,i)=>String(i)),oldestEntryId:'0',hasMore:false,thinkingLevel:'off',model:null}}
         : path === '/api/models' ? {models:{},modelList:[]}
@@ -77,6 +93,29 @@ try {
     assert.equal(await page.locator('[data-tab-id="execution:overview"]').count(),1);
     await page.locator('[data-tab-id="execution:overview"] .file-tab-close').click();
     await panel.waitFor({state:'detached'});
+    review = true;
+    await page.goto(base+'/?session=root');
+    const summary = page.locator('.turn-summary');
+    await summary.getByText('$0.04').waitFor();
+    await summary.getByText('8s').waitFor();
+    await summary.screenshot({path:`${out}/summary-${theme}.png`});
+    await summary.getByRole('button',{name:'审查文件'}).click();
+    const bar = page.locator('.turn-review-bar');
+    await bar.getByText('auth.ts',{exact:true}).waitFor();
+    await page.locator('.file-diff-view').waitFor();
+    await bar.getByText('标为已查看').click();
+    await bar.getByText('已查看 1 / 2 个文件').waitFor();
+    await page.locator('.right-panel-body').screenshot({path:`${out}/review-${theme}.png`,animations:'disabled'});
+    await bar.getByText('下一处未查看').click();
+    await bar.getByText('auth.test.ts',{exact:true}).waitFor();
+    await page.locator('.file-viewer-shell').getByText('auth.test.ts',{exact:true}).waitFor();
+    await page.locator('.file-diff-view').waitFor({state:'detached'});
+    await bar.getByText('标为已查看').click();
+    await bar.getByText('已查看 2 / 2 个文件').waitFor();
+    assert.equal(await bar.getByText('下一处未查看').count(),0);
+    await bar.getByText('标为未查看').click();
+    await bar.getByText('已查看 1 / 2 个文件').waitFor();
+    assert.ok(await bar.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     assert.deepEqual(errors,[]);
     console.log('PASS',width,theme);
     await page.close();

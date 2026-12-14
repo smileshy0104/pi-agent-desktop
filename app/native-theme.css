@@ -11303,6 +11303,62 @@ html.dark .artifacts-thumb[data-tone="data"] { --tone: #4fc1d6; }
   color: var(--success, #16a34a);
 }
 
+/* The transcript owns the review state. Its actions follow the existing viewer. */
+.turn-summary {
+  margin-block: var(--space-3) var(--space-4);
+  padding: var(--space-4);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-body);
+  overflow-wrap: anywhere;
+}
+.turn-summary-heading, .turn-review-actions {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.turn-summary-heading strong { font-size: var(--fs-label); }
+.turn-summary-heading span { color: var(--warning); }
+.turn-summary dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr));
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+}
+.turn-summary dt, .turn-review-actions, .turn-review-bar p {
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+}
+.turn-summary dd {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-title);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.turn-summary dd.has-failures { color: var(--danger); }
+.turn-summary .turn-review-actions {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--hairline) solid var(--separator);
+}
+.turn-review-actions > span { margin-inline-end: auto; }
+.turn-review-actions button[aria-pressed="true"] { color: var(--success) !important; }
+.turn-review-slot { flex: none; max-height: 40%; overflow: auto; }
+.turn-review-bar {
+  padding: var(--space-3);
+  background: var(--bg-subtle);
+  border-bottom: var(--hairline) solid var(--separator);
+  font-size: var(--fs-body);
+  overflow-wrap: anywhere;
+}
+.turn-review-bar p { margin: var(--space-1) 0 var(--space-2); }
+@media (pointer: coarse) {
+  .turn-review-actions button { min-height: 44px; }
+}
+
 /* Execution overview lives in a transient viewer tab; scroll only its own content. */
 .execution-slot {
   flex: 1;
