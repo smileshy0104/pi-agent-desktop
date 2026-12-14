@@ -1,0 +1,105 @@
+// Standalone browser check: real welcome and composer, no model or session requests.
+import assert from "node:assert/strict";
+import { build } from "esbuild";
+import { mkdir, readFile } from "node:fs/promises";
+import { chromium } from "playwright";
+import { checkComposerGeometry } from "./composer-geometry.mjs";
+
+const out = "test-results/composer-starters";
+await mkdir(out, { recursive: true });
+const css = (await Promise.all(["globals", "settings", "native-theme"].map(name =>
+  readFile(`app/${name}.css`, "utf8")))).map(text => text.replace(/^@import[^;]*;/gm, "")).join("\n");
+const { outputFiles } = await build({
+  bundle: true, write: false, jsx: "automatic", define: { "process.env.NODE_ENV": '"production"' },
+  stdin: { resolveDir: process.cwd(), loader: "jsx", contents: `
+    import { createRoot } from 'react-dom/client';
+    import { I18nProvider } from './hooks/useI18n';
+    import { NewSessionWelcome } from './components/NewSessionWelcome';
+    import { ChatInput } from './components/ChatInput';
+    import { THEME_INIT_SCRIPT } from './lib/theme';
+    window.eval(THEME_INIT_SCRIPT);
+    window.sent = [];
+    const root = createRoot(document.getElementById('root'));
+    window.show = (mode) => {
+      const chat = mode === 'chat';
+      const cwd = chat ? undefined : '/work/Orbit Web';
+      root.render(<I18nProvider>
+        <NewSessionWelcome cwd={cwd} isChat={chat}/>
+        <ChatInput draftKey={mode} showStarters={mode !== 'history'} isStreaming={false}
+          toolPreset={mode === 'none' ? 'none' : 'configured'} chatOnly={chat} cwd={cwd} projectPath={cwd}
+          onSend={text => window.sent.push(text)} onAbort={()=>{}} onToolPresetChange={chat?undefined:()=>{}}
+          onThinkingLevelChange={()=>{}} thinkingLevel="medium" onModelChange={()=>{}}
+          model={{provider:'test',modelId:'model'}} modelList={[{provider:'test',id:'model',name:'Example model'}]} />
+      </I18nProvider>);
+    };
+    window.show('project');` },
+});
+const browser = await chromium.launch({ channel: process.env.E2E_BROWSER_CHANNEL });
+try {
+  for (const [width, theme, locale] of [[1280,'light','zh-CN'], [900,'dark','en'], [390,'dark','zh-TW'], [320,'light','en']]) {
+    const page = await browser.newPage({viewport:{width,height:760}, hasTouch:width<640, colorScheme:theme});
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('**/*', route => new URL(route.request().url()).pathname === '/'
+      ? route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><style>${css}</style>
+          <main id="root" style="display:flex; flex-direction:column; justify-content:center; height:100dvh"></main>`})
+      : route.fulfill({json:{}}));
+    await page.goto('http://localhost/');
+    await page.evaluate(locale => localStorage.setItem('pi-locale',locale),locale);
+    await page.addScriptTag({content:outputFiles[0].text});
+    const editor = page.locator('.chat-input-textarea');
+    const starters = page.locator('.composer-starters button');
+    await page.waitForFunction(locale=>document.documentElement.lang===locale,locale);
+    await starters.first().waitFor();
+    await editor.focus();
+    assert.equal(await starters.count(),3);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth), true);
+    await page.mouse.move(0,0);
+    await page.screenshot({path:`${out}/${theme}-${width}.png`,animations:'disabled'});
+    const startY = (await editor.boundingBox()).y;
+    await editor.fill('a');
+    assert.ok(Math.abs((await editor.boundingBox()).y - startY) < 1, 'first keystroke keeps the card in place');
+    await editor.fill('');
+    const initial = await starters.first().getAttribute('title');
+    assert.ok(initial.length > 30 && !initial.includes('welcome.'));
+    await starters.first().click();
+    assert.equal(await editor.inputValue(),initial);
+    assert.equal(await editor.evaluate(el => document.activeElement === el && el.selectionStart === el.value.length),true);
+    assert.equal(await starters.count(),0);
+    assert.deepEqual(await page.evaluate(()=>window.sent),[]);
+    await editor.fill('my draft');
+    await page.evaluate(()=>window.show('chat'));
+    await starters.first().waitFor();
+    const generic = await starters.first().getAttribute('title');
+    assert.notEqual(generic,initial);
+    await editor.evaluate(el => el.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true })));
+    await starters.first().click();
+    assert.equal(await editor.inputValue(), '');
+    await editor.evaluate(el => el.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true })));
+    await page.evaluate(()=>window.show('none'));
+    await page.waitForSelector('.chat-project-context');
+    assert.equal(await starters.first().getAttribute('title'),generic);
+    await page.evaluate(()=>window.show('history'));
+    await starters.first().waitFor({state:'detached'});
+    await page.evaluate(()=>window.show('project'));
+    await page.waitForFunction(()=>document.querySelector('textarea').value==='my draft');
+    assert.equal(await starters.count(),0);
+    await editor.fill('');
+    await starters.last().press('Enter');
+    const message = await editor.inputValue();
+    assert.ok(message.length > 30);
+    await page.locator('[data-action="send"]').click();
+    await page.waitForFunction(()=>window.sent.length);
+    assert.deepEqual(await page.evaluate(()=>window.sent),[message]);
+    if(width===1280) await checkComposerGeometry(page);
+    if(width<640){
+      await page.evaluate(()=>document.documentElement.setAttribute('data-keyboard-open','true'));
+      assert.equal(await page.locator('.welcome-wave').isVisible(),false);
+      assert.equal(await page.locator('.composer-starter-slot').isVisible(),false);
+    }
+    assert.deepEqual(errors,[]);
+    console.log(`PASS: composer starters ${width}px, ${theme}, ${locale}`);
+    await page.close();
+  }
+} finally { await browser.close(); }

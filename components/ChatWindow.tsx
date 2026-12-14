@@ -1263,6 +1263,7 @@ export function ChatWindow({ session, workspaceKind, searchTarget, onSearchTarge
       onBuiltinCommand={handleBuiltinSlashCommand}
       onAudioUnlock={unlockAudio}
       autoFocus={isNew}
+      showStarters={isEmptyNew && !panel}
       draftKey={session?.id ?? newSessionDraftKey ?? undefined}
       cwd={chatOnly ? undefined : session?.cwd ?? newSessionCwd}
       projectPath={chatOnly ? undefined : session?.projectRoot ?? session?.cwd ?? newSessionCwd}

@@ -5144,10 +5144,9 @@ html.dark {
   padding-inline: 0;
 }
 
-/* Focus only lifts the hairline a step; the caret already says where typing
-   goes, and the accent border read as a bright form-field ring in dark mode. */
+/* A quiet accent on the hairline leaves the stronger mode cues below distinct. */
 .chat-composer:focus-within {
-  border-color: color-mix(in srgb, var(--text) 22%, transparent) !important;
+  border-color: color-mix(in srgb, var(--menu-selection-color) 38%, var(--border)) !important;
   box-shadow: var(--shadow-composer) !important;
 }
 
@@ -5187,8 +5186,8 @@ html.dark {
 .chat-composer-controls {
   /* A separate row under the input card (not inside it), like the reference
      layout: the card holds only the text and Send, the settings sit below. */
-  margin-top: 6px !important;
-  min-height: 32px;
+  margin-top: var(--space-2) !important;
+  min-height: var(--control-h-lg);
   min-width: 0;
   max-width: 100%;
   /* Dropdowns are rendered inside this row and open above it. Clipping the
@@ -11070,9 +11069,9 @@ html.dark .terminal-panel {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   max-width: var(--chat-content-max-width, 820px);
-  margin: 0 auto 22px;
+  margin: 0 auto var(--space-6);
   padding: 0 16px;
   text-align: center;
 }
@@ -11081,7 +11080,7 @@ html.dark .terminal-panel {
   margin: 0;
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 26px;
+  font-size: 28px;
   font-weight: var(--fw-semibold);
   line-height: 1.25;
   transition: opacity var(--dur-base) var(--ease-native);
@@ -11092,8 +11091,75 @@ html.dark .terminal-panel {
 .new-session-welcome-subtitle {
   margin: 0;
   color: var(--text-muted);
-  font-size: var(--fs-title);
+  font-size: var(--fs-label);
   line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.welcome-wave {
+  width: min(100%, 520px);
+  aspect-ratio: 520 / 80;
+  color: color-mix(in srgb, var(--menu-selection-color) 65%, var(--text-muted));
+  pointer-events: none;
+}
+
+/* Reserve one row while typing so the centered editor doesn't move on the first key. */
+.composer-starter-slot {
+  min-height: var(--control-h-lg);
+  margin-top: var(--space-4);
+}
+.composer-starters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.composer-starters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-h-lg);
+  padding: 0 var(--space-3);
+  border: var(--hairline) solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: var(--fs-body);
+}
+.composer-starters button:hover,
+.composer-starters button:focus-visible {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+.composer-starters svg { color: var(--menu-selection-color); }
+
+/* Give the fresh project/chat editor a second line without moving Attach off
+   the first baseline or Send off its concentric bottom-right corner. */
+@media (min-height: 600px) and (min-width: 641px) {
+  .chat-input-shell[data-fresh] .chat-composer-editor:has(> .composer-attach-button) > .chat-input-textarea {
+    min-height: calc(var(--composer-first-line-height) + var(--composer-line-height)) !important;
+  }
+}
+@media (pointer: coarse) {
+  .composer-starters button, .composer-starter-slot { min-height: 44px; }
+}
+@media (max-width: 640px) {
+  .composer-starters { gap: var(--space-1); }
+  .composer-starters button { padding: 0 var(--space-2); font-size: var(--fs-small); }
+}
+@media (max-width: 380px) {
+  .composer-starters svg { display: none; }
+  .composer-starters button { padding-inline: 6px; }
+}
+@media (max-height: 660px) {
+  .welcome-wave { display: none; }
+}
+@media (max-height: 500px) {
+  .composer-starter-slot { display: none; }
+}
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  html[data-keyboard-open] :is(.new-session-welcome, .composer-starter-slot) { display: none; }
 }
 
 @media (max-width: 640px) {

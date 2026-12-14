@@ -59,6 +59,7 @@ import { SessionMentionMenu } from "./SessionMentionMenu";
 import { SessionActionsMenu } from "./SessionActionsMenu";
 import { ChatAccessRows } from "./ChatAccessRows";
 import type { ChatAccessControls } from "@/hooks/useChatAccess";
+import { ComposerStarters } from "./NewSessionWelcome";
 import { ComposerProjectChip, getProjectLabel } from "./ComposerProjectChip";
 import { ComposerOutbox, type ComposerQueueAction } from "./ComposerOutbox";
 import { useSessionMentionPalette } from "@/hooks/useSessionMentionPalette";
@@ -178,6 +179,8 @@ interface Props {
   onProjectChange?: (projectRoot: string) => void;
   /** Focus the textarea on mount / when this becomes true (e.g. New task page). */
   autoFocus?: boolean;
+  /** Main new-session composer only, never a transcript or a side panel. */
+  showStarters?: boolean;
   /** Live context-window usage (numerator) for the usage ring next to the model selector */
   contextUsage?: ContextUsage | null;
   /** Session token summary shown when hovering the usage ring */
@@ -854,6 +857,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
   projectOptions = [],
   onProjectChange,
   autoFocus = false,
+  showStarters = false,
   contextUsage,
   sessionStats,
   onSessionStatsPanelOpen,
@@ -1550,6 +1554,23 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
   const canQueueStreamingMessage = hasInputText || attachedImages.length > 0 || attachedFiles.length > 0;
   const canSend = canQueueStreamingMessage && !workspaceUnavailable;
   const showStop = isStreaming && !canQueueStreamingMessage;
+  const fresh = showStarters && !compact && !isStreaming && !isCompacting && !extensionUiOpen
+    && !extensionUiWaiting && !workspaceUnavailable && !builtinCommandPending;
+  const projectStarters = !chatOnly && Boolean(cwd) && toolPreset !== "none";
+
+  function pickStarter(text: string) {
+    const editor = textareaRef.current;
+    // An extension, IME or attachment import may have changed the draft since render.
+    if (!editor || editor.value || valueRef.current || draftKeyRef.current !== draftKey
+      || isComposingRef.current || submissionPendingRef.current || pendingImageCountRef.current
+      || attachedImagesRef.current.length || attachedFilesRef.current.length) return;
+    valueRef.current = text;
+    setValue(text);
+    editor.focus();
+    requestAnimationFrame(() => {
+      if (editor.value === text && document.activeElement === editor) editor.setSelectionRange(text.length, text.length);
+    });
+  }
   // Warn when images are attached but the selected model is known not to accept
   // image input (#584), including a resolved default. Unknown models stay silent.
   const showImageUnsupportedWarning = (
@@ -2304,6 +2325,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
       disabled={builtinCommandPending}
       aria-busy={builtinCommandPending}
       className={compact ? undefined : "chat-input-shell"}
+      data-fresh={fresh || undefined}
       style={{
         flexShrink: 0,
         minWidth: 0,
@@ -2977,7 +2999,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
             ref={textareaRef}
             className="chat-input-textarea"
             dir="auto"
-            aria-label={compact ? t("chat.quoteQuestion") : undefined}
+            aria-label={compact ? t("chat.quoteQuestion") : t("welcome.editor")}
             value={value}
             onChange={(e) => {
               valueRef.current = e.target.value;
@@ -3010,6 +3032,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
                 : isStreaming ? t("chat.agentPlaceholder")
                 : isNarrow
                 ? (t("chat.messagePlaceholderShort") || "Message…")
+                : fresh && projectStarters ? t("welcome.projectPlaceholder")
                 : t("chat.messagePlaceholder")
             }
             rows={1}
@@ -3473,6 +3496,13 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
 
         </div>}
         </div>
+        {fresh && (
+          <div className="composer-starter-slot">
+            {!value && !canQueueStreamingMessage && !historyMenuOpen && (
+              <ComposerStarters project={projectStarters} onPick={pickStarter} />
+            )}
+          </div>
+        )}
       </div>
     </fieldset>
   );

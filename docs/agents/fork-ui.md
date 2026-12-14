@@ -56,6 +56,15 @@ optimistic/delivered/history updates, real ChatInput text/attachment admission,
 cancel, edit drafts and resend without a model call.
 This is a MessageView integration replay, not a full authenticated SSE round trip.
 
+## New-session suggestions (#331)
+
+Only the empty main composer gets `showStarters` from `ChatWindow`. `ComposerStarters` in
+`components/NewSessionWelcome.tsx` offers project prompts or general writing prompts (Chats
+and the no-tools preset). Picking one fills the current draft, never sends it or changes tool
+permissions. Keep the guard against draft changes, IME input and pending image imports; the
+usual editor effects handle sizing and persistence. The wave and suggestions yield to a phone
+keyboard. Run `E2E_BROWSER_CHANNEL=chrome node e2e/composer-starters.mjs` with installed Chrome.
+
 ## Composer input history (↑)
 
 `lib/composer-history.ts` builds the ↑ menu from the transcript. Each entry keeps
