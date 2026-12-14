@@ -206,6 +206,79 @@ try {
     assert.deepEqual(errors, []);
     await page.close();
   }
+  // Exercise the real model editor with local responses only. A filtered model must
+  // still point at its original draft slot, and an old probe must not certify an edit.
+  for (const [width, theme] of [[1280, 'light'], [390, 'dark'], [320, 'light']]) {
+    const page = await browser.newPage({viewport:{width,height:860}, colorScheme:theme});
+    page.setDefaultTimeout(6000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.addInitScript(() => localStorage.setItem('pi-locale', 'zh-CN'));
+    await page.route('**/*', route => route.request().url().startsWith(base) ? route.continue() : route.abort());
+    let authRequests = 0;
+    await page.route('**/api/auth/providers', route => ++authRequests === 1
+      ? route.fulfill({status:503,json:{error:'unavailable'}})
+      : route.fulfill({json:{oauthProviders:[{id:'example-oauth',name:'Example Cloud',loggedIn:true}],
+        apiKeyProviders:[{id:'example-api',displayName:'Example API',configured:true,modelCount:2}]}}));
+    await page.route('**/api/models-config', route => route.fulfill({json:{providers:{Example:{
+      api:'openai-completions',baseUrl:'https://private-host.invalid',models:[{id:'first-model'},
+        {id:'second-model',name:'Vision Pro',reasoning:true,input:['text','image']}]}}}}));
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    let probes = 0;
+    await page.route('**/api/models-config/test', async route => {
+      const request = ++probes;
+      if (request === 1) await gate;
+      await route.fulfill({json:request === 2
+        ? {ok:false,status:401,latencyMs:184,error:'Invalid credentials: '+ 'x'.repeat(120)}
+        : {ok:true,status:200,latencyMs:240,responseText:'OK'}});
+    });
+    await page.goto(base+'/?section=models');
+    await page.locator('.models-auth-warning button').click();
+    await page.getByText('Example Cloud',{exact:true}).waitFor();
+    const search = page.locator('.models-service-filter input');
+    await search.fill('private-host');
+    await page.locator('.models-filter-empty').waitFor();
+    await search.press('Escape');
+    assert.equal(await search.inputValue(),'');
+    await search.fill('VISION pro');
+    const row = page.locator('.models-sidebar-indented-item');
+    assert.equal(await row.count(),1);
+    assert.equal(await row.locator('.model-capability').count(),2);
+    assert.equal(await row.getAttribute('draggable'),'false');
+    await row.click();
+    const id = page.getByPlaceholder('model-id',{exact:true});
+    assert.equal(await id.inputValue(),'second-model');
+    const test = page.locator('button[title="测试模型连接"]');
+    const feedback = page.locator('.model-test-feedback');
+    assert.equal(probes,0);
+    await test.click();
+    await page.locator('[data-phase="testing"]').waitFor();
+    await id.fill('updated-model');
+    await feedback.waitFor({state:'detached'});
+    await test.click();
+    await feedback.getByText('HTTP 401').waitFor();
+    const stale = page.waitForResponse('**/api/models-config/test');
+    release();
+    await (await stale).finished();
+    await feedback.locator('summary').click();
+    assert.match(await feedback.innerText(), /184 ms/);
+    assert.match(await feedback.innerText(), /Invalid credentials/);
+    assert.equal(await feedback.getAttribute('data-phase'),'error');
+    assert.ok(await feedback.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await page.screenshot({path:`${out}/model-test-${width}.png`,animations:'disabled'});
+    await test.click();
+    await feedback.getByText('HTTP 200').waitFor();
+    assert.equal(await feedback.getAttribute('data-phase'),'success');
+    await page.locator('.model-advanced-toggle').click();
+    await page.locator('#model-advanced-settings').waitFor();
+    if (width <= 640) await page.locator('.settings-phone-back').click();
+    assert.equal(await search.inputValue(),'');
+    await page.locator('.config-sidebar-item').filter({hasText:'first-model'}).click();
+    assert.equal(await id.inputValue(),'first-model');
+    assert.deepEqual(errors,[]);
+    await page.close();
+  }
   const touch = await browser.newPage({viewport:{width:390,height:900},hasTouch:true,isMobile:true});
   await touch.goto(base+'/?section=general');
   await touch.locator('.settings-language-option').first().waitFor();
