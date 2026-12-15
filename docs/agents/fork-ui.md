@@ -223,6 +223,8 @@ Run `E2E_BROWSER_CHANNEL=chrome node e2e/execution-overview.mjs` against the run
 
 ## Latest-turn review (#331)
 
+The workspace pages (`TasksView`, `ScheduledView` and `ArtifactsView`) keep list state separate from runtime state: task and schedule filters only narrow rendered rows, run history refreshes supersede pagination responses, and artifact search/filter reloads never change preview sandbox rules. Tasks expose waiting/running/recent status with stopped and failed outcomes, Scheduled exposes task and loaded-run filters with retryable history, and Artifacts keeps selected previews visible with an outside-results notice and a reset action. `e2e/workspace-pages.mjs` covers 1280px (light, zh-CN), 390px (dark, en) and 320px (dark, zh-TW).
+
 `ChatWindow` renders `tasks/TurnSummary` only for the last fully loaded project turn with tool activity and a persisted terminal assistant entry. Count confirmed results separately from proposals, sum only recorded assistant model costs (unknown for missing or zero pricing), and measure only from a stored user timestamp to the last request time plus its recorded duration. Stop, errors and truncation are not a successful completion. `extractTurnWrittenFiles` receives only this turn's calls and final results. Its paths identify review targets, not the provenance of every line in the live workspace diff. Explicit review opens the existing viewer with `modeHint: "diff"`; its normal source fallback and file authorization still apply. Manual checks belong to the mounted session and final entry only, not a persisted approval of any version of the file.
 
 ## Topbar, chat column, and right panel — who contains whom

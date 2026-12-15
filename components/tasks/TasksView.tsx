@@ -7,6 +7,7 @@ import { formatRelativeTime } from "@/lib/i18n/format";
 import type { AgentTaskSnapshot, SessionInfo } from "@/lib/types";
 import { createTasksPoller, describeActivity, groupTasks, projectLabel, sessionTitle, type TaskRow } from "./tasks-helpers";
 import { TaskCalendar } from "./TaskCalendar";
+import { ConfigListFilter, useConfigListFilter } from "../ConfigListFilter";
 
 interface Props {
   sessions: SessionInfo[];
@@ -78,6 +79,13 @@ export function TasksView({ sessions, runningSessionIds, focusWaiting, waitingTa
     [sessions, snapshots, runningSessionIds],
   );
 
+  // Never hide a blocking request behind a filter, even if it arrives mid-search.
+  const filter = useConfigListFilter();
+  const matches = ({ session }: TaskRow) => filter.matches(
+    sessionTitle(session) || t("appshell.untitledTask"), projectLabel(session, t("workspace.chatTitle")),
+  );
+  const running = groups.running.filter(matches);
+  const recent = groups.recent.filter(matches);
   const pendingFocus = useRef(focusWaiting);
   useEffect(() => {
     if (!pendingFocus.current || snapshots === null) return;
@@ -90,33 +98,34 @@ export function TasksView({ sessions, runningSessionIds, focusWaiting, waitingTa
 
   const renderRow = (row: TaskRow) => {
     const { session, snapshot } = row;
-    const failedRun = snapshot?.lastRun?.outcome.status === "failed" ? snapshot.lastRun.outcome : null;
+    const outcome = snapshot?.lastRun?.outcome;
     let status: string;
-    let tone: "attention" | "running" | "failed" | "done";
+    let tone: "attention" | "running" | "failed" | "done" | "aborted" | "idle";
     if (row.group === "waiting") {
       tone = "attention";
       const prompt = snapshot?.waiting[0]?.prompt;
       status = prompt ? t("tasks.waitingFor", { prompt }) : t("tasks.waiting");
     } else if (row.group === "running") {
       tone = "running";
-      const activity = describeActivity(snapshot?.activity ?? null, t);
+      const activity = snapshot?.activity ? describeActivity(snapshot.activity, t) : t("tasks.section.running");
       status = snapshot?.runStartedAt
         ? t("tasks.runningSince", { activity, time: formatRelativeTime(new Date(snapshot.runStartedAt), locale) })
         : activity;
-    } else if (failedRun) {
-      tone = "failed";
-      status = failedRun.error ? t("tasks.failedWith", { error: failedRun.error }) : t("tasks.failed");
     } else {
-      tone = "done";
-      status = formatRelativeTime(new Date(snapshot?.lastRun?.finishedAt ?? session.modified), locale);
+      tone = outcome?.status ?? "idle";
+      const time = formatRelativeTime(new Date(snapshot?.lastRun?.finishedAt ?? session.modified), locale);
+      const result = outcome?.status === "failed"
+        ? (outcome.error ? t("tasks.failedWith", { error: outcome.error }) : t("tasks.failed"))
+        : outcome ? t(`tasks.calendar.status.${outcome.status}`) : null;
+      status = result ? `${result} · ${time}` : time;
     }
     return (
       <li key={session.id}>
-        <button type="button" className="scheduled-card tasks-card" onClick={() => onOpenSession(session.id)}>
+        <button type="button" className={`scheduled-card tasks-card tasks-card--${tone}`} onClick={() => onOpenSession(session.id)}>
           <span className={`scheduled-status-dot tasks-dot--${tone}`} aria-hidden="true" />
           <span className="scheduled-card-main">
             <span className="scheduled-card-name">{sessionTitle(session) || t("appshell.untitledTask")}</span>
-            <span className={`scheduled-hint tasks-status tasks-status--${tone}`}>{status}</span>
+            <span className={`scheduled-hint tasks-status tasks-status--${tone}`} title={status}>{status}</span>
           </span>
           <span className="scheduled-card-meta">
             <span className="scheduled-hint">{projectLabel(session, t("workspace.chatTitle"))}</span>
@@ -163,7 +172,8 @@ export function TasksView({ sessions, runningSessionIds, focusWaiting, waitingTa
   }
 
   return (
-    <section ref={rootRef} tabIndex={-1} className="scheduled-view tasks-view" aria-label={t("tasks.title")}>
+    <main ref={rootRef} tabIndex={-1} className="scheduled-view tasks-view" aria-label={t("tasks.title")}
+      onKeyDown={event => { if (event.key === "Escape") event.preventDefault(); }}>
       <div className="scheduled-shell">
         <header className="scheduled-header">
           <div>
@@ -178,9 +188,15 @@ export function TasksView({ sessions, runningSessionIds, focusWaiting, waitingTa
           <p className="scheduled-hint">{t("tasks.nothingRunning")}</p>
         )}
         {section("waiting", groups.waiting)}
-        {section("running", groups.running)}
-        {section("recent", groups.recent)}
+        {(filter.input.value || groups.running.length + groups.recent.length > 0) && (
+          <div className="work-list-tools">
+            <ConfigListFilter {...filter.input} label={t("tasks.filterList")}
+              empty={filter.active && !running.length && !recent.length} />
+          </div>
+        )}
+        {section("running", running)}
+        {section("recent", recent)}
       </div>
-    </section>
+    </main>
   );
 }

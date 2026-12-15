@@ -9308,6 +9308,36 @@ span.linenumber {
   gap: 8px;
   padding: 0 4px;
 }
+.artifacts-filter-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+.artifacts-filter-summary {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-label);
+  font-weight: var(--fw-semibold);
+}
+.artifacts-filter-reset {
+  flex: none;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--fs-caption);
+  cursor: pointer;
+}
+.artifacts-filter-reset:hover { background: var(--bg-hover); }
+.artifacts-filter-reset:focus-visible { outline: 2px solid var(--focus-ring); }
+.artifacts-outside { background: var(--bg-subtle); padding: 8px 14px; }
+.artifacts-item[aria-current="true"] { box-shadow: inset 3px 0 var(--accent); }
+
 
 .artifacts-search:focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -9678,6 +9708,8 @@ span.linenumber {
   .artifacts-view { grid-template-columns: minmax(0, 1fr); }
   .artifacts-resize-handle { display: none; }
   .artifacts-list-pane { padding: 20px 12px 32px; border-right: 0; }
+  .artifacts-filter-reset, .artifacts-favorite-filter { min-height: 44px; min-width: 44px; }
+  .artifacts-search { font-size: 16px; min-height: 44px; }
   .artifacts-view.has-selection .artifacts-list-pane,
   .artifacts-view:not(.has-selection) .artifacts-detail-pane { display: none; }
   .artifacts-back { display: inline-block; flex-shrink: 0; }
@@ -11677,6 +11709,39 @@ html.dark .artifacts-thumb[data-tone="data"] { --tone: #4fc1d6; }
 
 /* Tasks page (components/tasks/TasksView.tsx): reuses the Scheduled page's
    shell and cards, grouped into Waiting / Running / Recent. */
+.work-list-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.work-list-tools .config-list-filter { flex: 1 1 250px; padding: 0; min-width: 0; }
+.work-list-tools .app-select-trigger { width: auto; min-width: min(160px, 100%); max-width: 100%; }
+.work-outcome--failed, .scheduled-run--failed strong { color: var(--danger); }
+.work-outcome--aborted, .tasks-status--aborted { color: var(--warning); }
+.tasks-dot--aborted { background: var(--warning); }
+.scheduled-error .scheduled-button { margin-inline-start: 8px; }
+.scheduled-shell :is(.scheduled-title, .scheduled-hint, .scheduled-run-error, .scheduled-back) { overflow-wrap: anywhere; }
+.scheduled-header > div:first-child, .scheduled-card-meta { min-width: 0; max-width: 100%; }
+.tasks-card--attention { box-shadow: inset 3px 0 var(--warning); }
+.tasks-card--attention .tasks-status, .tasks-card--failed .tasks-status {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+}
+@media (max-width: 640px) {
+  .work-list-tools .app-select-trigger { width: 100%; min-height: 44px; }
+  .scheduled-shell :is(.scheduled-button, .scheduled-back) { min-height: 44px; }
+  .scheduled-run { flex-wrap: wrap; }
+  .scheduled-run-main { flex-basis: calc(100% - 22px); }
+  .scheduled-run .scheduled-button { margin-left: 19px; min-height: 44px; }
+  .scheduled-card-meta { box-sizing: border-box; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scheduled-run--running .scheduled-run-dot { animation: none; }
+}
 .tasks-section {
   display: flex;
   flex-direction: column;

@@ -178,6 +178,7 @@ export function ArtifactsView({ runningCount, onOpenInConversation, onContinueIn
     fetch(`/api/artifacts?q=${encodeURIComponent(search)}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         const json = await response.text();
+        if (controller.signal.aborted) return;
         const data = JSON.parse(json) as ArtifactListResponse & { error?: string };
         if (!response.ok) throw new Error(data.error ?? `HTTP ${response.status}`);
         lastListLoadAt = Date.now();
@@ -204,6 +205,16 @@ export function ArtifactsView({ runningCount, onOpenInConversation, onContinueIn
   // A scope that left the list (search narrowed it away) stops filtering.
   const effectiveScope = scopes.some((option) => option.value === scope) ? scope : "";
   const visible = useMemo(() => filterArtifacts(items, type, effectiveScope, favoritesOnly), [items, type, effectiveScope, favoritesOnly]);
+  const filtersActive = Boolean(query || type || scope || favoritesOnly);
+  const resultsCurrent = query.trim() === search && listSearch === search;
+  const resetFilters = () => {
+    setQuery("");
+    setSearch("");
+    setType("");
+    setScope("");
+    setFavoritesOnly(false);
+    searchRef.current?.focus();
+  };
   const hiddenProcess = useMemo(
     () => (type || favoritesOnly ? 0 : countProcessFiles(items, effectiveScope)),
     [items, type, effectiveScope, favoritesOnly],
@@ -228,6 +239,7 @@ export function ArtifactsView({ runningCount, onOpenInConversation, onContinueIn
     fetch(`/api/artifacts/item?${params}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         const data = await response.json() as { versions?: ItemVersion[]; error?: string };
+        if (controller.signal.aborted) return;
         if (response.status === 404) {
           setDetail({ key: selectedKey, status: "missing" });
           return;
@@ -377,6 +389,10 @@ export function ArtifactsView({ runningCount, onOpenInConversation, onContinueIn
     >
       <div ref={listPaneRef} className="artifacts-list-pane" onScroll={handleListScroll}>
         <div className="artifacts-filters">
+          <div className="artifacts-filter-header">
+            <h2 className="artifacts-filter-summary">{t("artifacts.page.title")}</h2>
+            {filtersActive && <button type="button" className="artifacts-filter-reset" onClick={resetFilters}>{t("work.resetFilters")}</button>}
+          </div>
           <input
             ref={searchRef}
             type="search"
@@ -386,6 +402,9 @@ export function ArtifactsView({ runningCount, onOpenInConversation, onContinueIn
             placeholder={t("artifacts.page.searchPlaceholder")}
             aria-label={t("artifacts.page.searchLabel")}
             onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === "Escape" && !isImeComposing(event)) setQuery("");
+            }}
           />
           <div className="artifacts-filter-row">
             <AppSelect value={type} onValueChange={setType} options={typeOptions} aria-label={t("artifacts.page.typeLabel")} className="artifacts-filter" />
@@ -402,21 +421,25 @@ export function ArtifactsView({ runningCount, onOpenInConversation, onContinueIn
             </button>
           </div>
         </div>
-        {listError && <p className="scheduled-error" role="alert">{t("artifacts.page.loadFailed", { error: listError })}</p>}
-        {!list && loading && <p className="scheduled-hint artifacts-status">{t("artifacts.page.loading")}</p>}
-        {list && (
+        {listError && <div className="scheduled-error" role="alert">
+          {t("artifacts.page.loadFailed", { error: listError })}
+          <button type="button" className="scheduled-button scheduled-button--small" disabled={loading} onClick={() => setReload(n => n + 1)}>{t("common.retry")}</button>
+        </div>}
+        {!resultsCurrent && !listError && <p className="scheduled-hint artifacts-status" role="status">{t("artifacts.page.loading")}</p>}
+        {list && resultsCurrent && (
           <p className="scheduled-hint artifacts-status" role="status">
-            {list.truncated ? t("artifacts.page.truncated", { count: items.length }) : t("artifacts.page.count", { count: visible.length })}
+            {t("artifacts.page.count", { count: visible.length })}
+            {list.truncated && ` · ${t("artifacts.page.limit", { count: items.length })}`}
           </p>
         )}
-        {list && !listError && items.length === 0 && !search && (
+        {list && resultsCurrent && !listError && items.length === 0 && !search && (
           <div className="scheduled-empty">
             <h3>{t("artifacts.page.emptyTitle")}</h3>
             <p>{t("artifacts.page.emptyBody")}</p>
           </div>
         )}
         {rowMenuError && <p className="scheduled-error artifacts-status" role="alert">{rowMenuError}</p>}
-        {list && (items.length > 0 || search) && visible.length === 0 && (
+        {list && resultsCurrent && !listError && (items.length > 0 || search) && visible.length === 0 && (
           <p className="scheduled-hint artifacts-status">{t(favoritesOnly ? "artifacts.page.noFavorites" : "artifacts.page.noMatches")}</p>
         )}
         <ul className={`artifacts-list${loading && list && listSearch !== search ? " is-loading" : ""}`}>
@@ -505,6 +528,9 @@ export function ArtifactsView({ runningCount, onOpenInConversation, onContinueIn
                 <StarIcon filled={current.favorite} />
               </button>
             </div>
+            {resultsCurrent && !listError && !visible.some(item => artifactKey(item) === selectedKey) && (
+              <p className="scheduled-hint artifacts-outside" role="status">{t("artifacts.page.outside")}</p>
+            )}
             {favoriteError && <p className="scheduled-error artifacts-detail-error" role="alert">{favoriteError}</p>}
             {current.kind === "file" && (
               <FileOutputView
