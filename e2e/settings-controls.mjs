@@ -106,6 +106,17 @@ try {
         assert.ok(header.fits, `${section}: Settings back label must fit at ${width}px`);
         near(header.center,width/2, 'phone heading stays centered');
         assert.ok(header.sizes.every(size=>size>=44),`phone back/close targets: ${header.sizes}`);
+        if(section==='appearance') {
+          const close=page.locator('.settings-dialog-close');
+          await close.hover();
+          const chip=await close.evaluate(el=>{
+            const style=getComputedStyle(el);
+            return [style.backgroundClip,el.clientWidth-2*parseFloat(style.paddingLeft),el.clientHeight-2*parseFloat(style.paddingTop)];
+          });
+          assert.deepEqual(chip,['content-box',28,28]);
+          await close.focus();await page.keyboard.press('Tab');await page.keyboard.press('Shift+Tab');
+          assert.ok(await close.evaluate(el=>el.matches(':focus-visible') && parseFloat(getComputedStyle(el).outlineWidth)>=2));
+        }
       }
       const surfaces=await host.evaluate(el=>{
         const main=el.closest('.settings-dialog-main');
