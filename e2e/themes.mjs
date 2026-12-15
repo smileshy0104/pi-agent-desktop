@@ -15,8 +15,12 @@ function parseColor(value) {
   const text = value.trim();
   if (text === "transparent") return [0, 0, 0, 0];
   if (text.startsWith("#")) {
-    const digits = text.length === 4 ? [...text.slice(1)].map((digit) => digit + digit).join("") : text.slice(1);
-    return [...digits.match(/../g).map((part) => parseInt(part, 16)), 1];
+    // Next's CSS optimizer can emit #RGBA or #RRGGBBAA for translucent tokens.
+    const hex = text.slice(1);
+    assert.match(hex, /^(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i, `Unsupported color token: ${value}`);
+    const digits = hex.length <= 4 ? [...hex].map(digit => digit + digit).join("") : hex;
+    const [r, g, b, alpha = 255] = digits.match(/../g).map(part => parseInt(part, 16));
+    return [r, g, b, alpha / 255];
   }
   const match = text.match(/^rgba?\(([^)]+)\)$/);
   assert.ok(match, `Unsupported color token: ${value}`);
@@ -93,7 +97,8 @@ export async function checkThemes({ browser, base }) {
           // docs/native-theme.md: text-dim is the one token held to a 3:1 floor (timestamps,
           // tags); everything else is body text and must meet the 4.5:1 AA ratio.
           const floor = foreground === "text-dim" ? 3 : 4.5;
-          assert.ok(contrast(colors[foreground], colors[background], colors.bg) >= floor, `${theme}: ${foreground} on ${background} must reach ${floor}:1`);
+          const ratio = contrast(colors[foreground], colors[background], colors.bg);
+          assert.ok(ratio >= floor, `${theme}: ${foreground} on ${background} is ${ratio.toFixed(2)}:1, expected at least ${floor}:1`);
         }
       }
       for (const background of ["accent", "accent-hover"]) {
@@ -160,7 +165,7 @@ export async function checkThemes({ browser, base }) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ channel: process.env.E2E_BROWSER_CHANNEL });
   try {
     await checkThemes({ browser, base: process.env.E2E_BASE_URL || "http://127.0.0.1:30141" });
   } finally {

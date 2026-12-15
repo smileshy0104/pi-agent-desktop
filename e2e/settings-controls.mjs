@@ -94,6 +94,19 @@ try {
       await page.goto(base+'/?section='+section);
       const host = page.locator('.settings-section-host:not([hidden])');
       await host.waitFor().catch(async error=>{await page.screenshot({path:out+'/failure.png'});throw new Error(`${theme}/${width}/${section}: ${errors.join('; ')}; ${error.message}`);});
+      if(width<=640) {
+        const header = await page.locator('.settings-dialog-header').evaluate(el=>{
+          const back = el.querySelector('.settings-phone-back');
+          const text = back.querySelector('span');
+          const title = el.querySelector('.settings-dialog-title').getBoundingClientRect();
+          const close = el.querySelector('.settings-dialog-close');
+          return {fits:text.scrollWidth<=text.clientWidth, center:title.left+title.width/2,
+            sizes:[back,close].map(button=>Math.min(button.offsetWidth,button.offsetHeight))};
+        });
+        assert.ok(header.fits, `${section}: Settings back label must fit at ${width}px`);
+        near(header.center,width/2, 'phone heading stays centered');
+        assert.ok(header.sizes.every(size=>size>=44),`phone back/close targets: ${header.sizes}`);
+      }
       const surfaces=await host.evaluate(el=>{
         const main=el.closest('.settings-dialog-main');
         const effective=(node)=>{

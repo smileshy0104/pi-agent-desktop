@@ -4815,6 +4815,13 @@ html.dark {
     box-shadow: none;
     animation: none;
   }
+  /* Keep equal side columns, but give Back enough space for “Settings” at 320px. */
+  .settings-dialog-header {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+  .settings-phone-back { min-width: 44px; }
+  .settings-phone-back svg { flex-shrink: 0; }
+  .settings-dialog-close { width: 44px; height: 44px; }
 }
 
 /* macOS (and GNOME, which draws the same kind): a filled track with a white,
