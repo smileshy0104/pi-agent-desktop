@@ -215,6 +215,12 @@ Pinned and archived sessions and chats, pinned projects and archived projects ar
 
 `SettingsSearch` lives in the desktop caption row or the phone's home list, outside the roving section navigation. Search indexes translated labels and aliases, never form values or credentials. Selecting a result reuses section activation and phone history; match the destination only inside the visible section host after React commits, and focus the row rather than activating a control. `AppCombobox.onPickOption` accepts prefiltered navigation results; omitting it keeps the free-text behavior of worktree completion. `E2E_BROWSER_CHANNEL=chrome node e2e/settings-controls.mjs` checks navigation without calling live services.
 
+## Workspace chrome and conversation (#331)
+
+The topbar uses the available chat column, not window width, to show the project breadcrumb, the catalogue branch and a direct Execution overview toggle. Chats never render project identifiers here. More remains available on small screens. The overview defaults to 360px and has its own resize preference; switching back to a file restores the file workbench width. Keep both in the same viewer slot and only attach the active resizer.
+
+Text answers show the app name, model and available time together. Tool steps keep the existing compact model label. The main composer groups its controls under the editor inside the same card; Send/Stop is still outside the collapsible controls. When the mobile keyboard opens, keep an open model picker reachable and otherwise return Send to the editor row. Check `e2e/execution-overview.mjs`, `e2e/composer-starters.mjs` and `e2e/composer-outbox.mjs`.
+
 ## Recent work (#331)
 
 The fresh main composer shows up to three recent session roots below the starters. `SessionSidebar` derives them from its catalogue, the synced archive and the existing running/waiting sets, independently of sidebar search or folds. `recent-work.ts` uses the current project root (including worktrees) or the server's chat identity. Never list scheduled, nested, transient, archived or pending rows. Idle rows show time, not inferred completion. Reuse `handleOpenSession`, never start a prompt.

@@ -29,7 +29,8 @@ const { outputFiles } = await build({
           toolPreset={mode === 'none' ? 'none' : 'configured'} chatOnly={chat} cwd={cwd} projectPath={cwd}
           onSend={text => window.sent.push(text)} onAbort={()=>{}} onToolPresetChange={chat?undefined:()=>{}}
           onThinkingLevelChange={()=>{}} thinkingLevel="medium" onModelChange={()=>{}}
-          model={{provider:'test',modelId:'model'}} modelList={[{provider:'test',id:'model',name:'Example model'}]} />
+          model={{provider:'test',modelId:'model'}} modelList={[{provider:'test',id:'model',name:'Example model'},
+            ...Array.from({length:32},(_,i)=>({provider:'test',id:'other-'+i,name:'Alternate model '+i}))]} />
         {mode==='project' && <RecentSessions items={['running','waiting','idle'].map((state,i)=>({
           id:String(i),state,title:['登录模块重构','订单接口迁移','项目架构分析'][i],modified:new Date(Date.now()-86400000).toISOString(),
         }))} onOpen={id=>window.resumed=id} />}
@@ -66,6 +67,15 @@ try {
     await recent.locator('button[data-state=waiting]').click();
     assert.equal(await page.evaluate(()=>window.resumed),'1');
     assert.deepEqual(await page.evaluate(()=>window.sent),[]);
+    const card = page.locator('.chat-composer');
+    const box = await card.boundingBox();
+    assert.ok(Math.abs(box.width - (await recent.boundingBox()).width) < 1, 'recent work and fresh composer share a column');
+    assert.ok(await card.evaluate(el => {
+      const send = el.querySelector('.composer-send-button').getBoundingClientRect();
+      const controls = el.querySelector('.chat-composer-controls');
+      const last = controls.lastElementChild.getBoundingClientRect();
+      return last.right <= send.left && Math.abs(last.y + last.height/2 - send.y - send.height/2) < 1;
+    }), 'context controls and Send share a row without overlapping');
     const startY = (await editor.boundingBox()).y;
     await editor.fill('a');
     assert.ok(Math.abs((await editor.boundingBox()).y - startY) < 1, 'first keystroke keeps the card in place');
@@ -103,7 +113,14 @@ try {
     assert.deepEqual(await page.evaluate(()=>window.sent),[message]);
     if(width===1280) await checkComposerGeometry(page);
     if(width<640){
+      await page.locator('.model-selector > button').click();
+      const filter=page.locator('.model-selector [role=listbox] input');
+      await filter.focus();
       await page.evaluate(()=>document.documentElement.setAttribute('data-keyboard-open','true'));
+      assert.ok(await filter.isVisible(),'model filter remains visible with the keyboard');
+      await filter.press('Escape');
+      await page.locator('.chat-composer-controls').waitFor({state:'hidden'});
+      assert.ok(await card.locator('.composer-send-button').isVisible());
       assert.equal(await page.locator('.welcome-wave').isVisible(),false);
       assert.equal(await recent.isVisible(),false);
       assert.equal(await page.locator('.composer-starter-slot').isVisible(),false);

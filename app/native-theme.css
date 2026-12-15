@@ -3450,6 +3450,7 @@ html:not(.dark) .session-item.is-selected .session-item-time {
 }
 
 .app-topbar {
+  container: workbench-header / inline-size;
   position: relative;
   z-index: var(--z-chrome);
   min-height: 48px;
@@ -3478,8 +3479,8 @@ html:not(.dark) .session-item.is-selected .session-item-time {
 .app-topbar-title {
   display: flex;
   flex: 1 1 auto;
-  min-width: 72px;
-  max-width: 420px;
+  min-width: 0;
+  max-width: 520px;
   flex-direction: column;
   justify-content: center;
   margin-left: 4px;
@@ -3488,6 +3489,7 @@ html:not(.dark) .session-item.is-selected .session-item-time {
 }
 
 .app-topbar-title > span {
+  order: -1;
   min-width: 0;
   overflow: hidden;
   color: var(--text);
@@ -3610,6 +3612,59 @@ html:not(.dark) .session-item.is-selected .session-item-time {
    Windows/Linux would strand the chat actions in the middle of the title bar. */
 .app-topbar > :is(.app-topbar-actions, .main-file-toggle) ~ .window-controls {
   margin-left: 12px;
+}
+
+/* Fit the breadcrumb to the column left after the sidebar and the viewer. */
+.app-topbar-title > small, .workbench-branch {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.app-topbar-title svg, .workbench-branch svg { flex: none; }
+.app-topbar-title bdi, .workbench-branch bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-topbar-title > small svg, .workbench-branch { display: none; }
+.workbench-branch {
+  margin-inline-end: var(--space-2);
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  max-width: min(20cqi, 220px);
+}
+.app-topbar-actions .workbench-overview-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+}
+.app-topbar-actions .workbench-overview-toggle[aria-pressed="true"] {
+  background: var(--bg-selected);
+  color: var(--info);
+}
+@container workbench-header (min-width: 520px) {
+  .app-topbar-title[data-project] {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--space-2);
+    max-width: 60%;
+  }
+  .app-topbar-title[data-project] > small {
+    display: flex;
+    margin-top: 0;
+    max-width: 46%;
+    flex: 0 1 auto;
+  }
+  .app-topbar-title[data-project] > span { order: 0; flex: 1; }
+  .app-topbar-title[data-project] svg { display: block; }
+}
+@container workbench-header (min-width: 680px) {
+  .workbench-branch { display: flex; }
+}
+@container workbench-header (max-width: 375px) {
+  .app-topbar-actions .workbench-overview-toggle { display: none; }
 }
 
 /* Wrapper divs (BranchNavigator, More menu anchor) must center their 28px
@@ -5233,8 +5288,9 @@ html.dark {
   padding: var(--composer-inset);
   background: var(--surface) !important;
   border: var(--composer-border-width) solid var(--border) !important;
-  /* The outer bottom-right arc and the send circle share their center. */
-  border-radius: calc(var(--composer-send-size) / 2 + var(--composer-inset) + var(--composer-border-width)) !important;
+  /* Only the send corner needs the larger, concentric radius. */
+  --composer-arc: calc(var(--composer-send-size) / 2 + var(--composer-inset) + var(--composer-border-width));
+  border-radius: 18px 18px var(--composer-arc) 18px !important;
   box-shadow: var(--shadow-composer) !important;
   transition:
     border-color var(--dur-base) var(--ease-native),
@@ -5264,8 +5320,8 @@ html.dark {
 
 /* A quiet accent on the hairline leaves the stronger mode cues below distinct. */
 .chat-composer:focus-within {
-  border-color: color-mix(in srgb, var(--menu-selection-color) 38%, var(--border)) !important;
-  box-shadow: var(--shadow-composer) !important;
+  border-color: color-mix(in srgb, var(--menu-selection-color) 60%, var(--border)) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--menu-selection-color) 10%, transparent), var(--shadow-composer) !important;
 }
 
 /* Mode cues on the card itself (the editor's own border is zeroed above, so a
@@ -5302,18 +5358,42 @@ html.dark {
 }
 
 .chat-composer-controls {
-  /* A separate row under the input card (not inside it), like the reference
-     layout: the card holds only the text and Send, the settings sit below. */
-  margin-top: var(--space-2) !important;
-  min-height: var(--control-h-lg);
+  margin-top: var(--space-2);
+  min-height: var(--composer-send-size);
   min-width: 0;
   max-width: 100%;
   /* Dropdowns are rendered inside this row and open above it. Clipping the
      row also clips their scrollable option panels. */
   overflow: visible;
-  padding: 0 4px;
+  padding-inline: 0 calc(var(--composer-send-size) + var(--space-2));
 }
 
+.chat-composer[data-layout] { position: relative; }
+.composer-context-group {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 2px;
+  flex: 1 1 auto;
+}
+.composer-context-group .model-selector.is-toolbar > button { max-width: min(100%, 220px) !important; }
+.composer-context-group > div:has(> .chat-project-context) { max-width: 48%; }
+.composer-context-group .chat-project-context { width: 100%; }
+.chat-composer[data-layout="narrow"] .model-selector.is-toolbar > button { padding-inline: 5px !important; }
+@media (pointer: coarse) {
+  .composer-context-group :is(.chat-project-context, .model-selector.is-toolbar > button),
+  .chat-composer-controls > div > .native-toolbar-button { min-height: 44px; min-width: 44px; }
+}
+.chat-composer[data-layout] .composer-send-button {
+  position: absolute;
+  right: var(--composer-inset);
+  bottom: var(--composer-inset);
+}
+.chat-composer[data-layout="compact"] .composer-trigger-hint { display: none; }
+.chat-composer[data-layout] .composer-trigger-hint {
+  align-self: flex-start;
+  line-height: var(--composer-first-line-height);
+}
 .chat-composer-controls button {
   font-size: var(--fs-small) !important;
   font-weight: var(--fw-medium);
@@ -5558,6 +5638,7 @@ html.dark {
      fixed menus and misplace them. */
   --chat-column-padding: clamp(16px, 3%, 32px);
   background: var(--bg);
+  container: workbench-chat / inline-size;
 }
 
 /* The composer floats over the scrolling transcript (ChatWindow's
@@ -5625,13 +5706,19 @@ html.dark {
   }
 }
 
+.message-user-frame {
+  display: flex;
+  min-width: 0;
+  max-width: min(88%, 660px);
+  align-items: flex-end;
+}
 .message-user-bubble {
   /* Width is capped by the wrapper in MessageView; a percentage here would
      resolve against that shrink-to-fit wrapper and collapse short bubbles. */
   max-width: none;
-  padding: 7px 12px;
+  padding: 11px 16px;
   border: none;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl) var(--radius-xl) var(--radius-xs) var(--radius-xl);
   background: var(--user-bg);
   color: var(--text);
   font-size: var(--fs-title);
@@ -5658,6 +5745,35 @@ html.dark {
 
 .message-assistant-content {
   gap: 10px !important;
+}
+.message-model-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.message-assistant[data-answer] > .message-assistant-model {
+  margin-bottom: var(--space-3) !important;
+  gap: var(--space-2) !important;
+  flex-wrap: wrap;
+}
+.message-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  font-size: var(--fs-label);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+}
+.message-author::before {
+  content: "";
+  width: 25px;
+  height: 25px;
+  background: url('/icons/icon-192.png') center / contain no-repeat;
+}
+.message-assistant[data-answer] .message-model-name { max-width: 50%; }
+@container workbench-chat (min-width: 560px) {
+  /* Reserve the avatar gutter on the parent. A 100%-wide file card plus a
+     child margin would overrun the right edge of the transcript. */
+  .message-assistant[data-answer] { box-sizing: border-box; padding-inline-start: 35px; }
+  .message-assistant[data-answer] > .message-assistant-model { margin-inline-start: -35px; }
+  .chat-scroll-container { padding-top: 30px; }
 }
 
 .message-assistant-footer {
@@ -8441,8 +8557,11 @@ span.linenumber {
    (see .chat-composer-controls above); hide it under the same conditions so
    the on-screen keyboard does not cover it. */
 @media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
-  html[data-keyboard-open] .chat-composer-controls {
+  html[data-keyboard-open] .chat-composer-controls:not(:has(.model-selector [role="listbox"])) {
     display: none !important;
+  }
+  html[data-keyboard-open] .chat-composer[data-layout]:not(:has(.model-selector [role="listbox"])) .composer-send-button {
+    position: static;
   }
 }
 
@@ -11429,13 +11548,14 @@ html.dark .terminal-panel {
   pointer-events: none;
 }
 
+.chat-input-shell[data-fresh] > .composer-column { max-width: min(var(--chat-content-max-width, 820px), 720px) !important; }
 /* Keep the composer reachable even with a short dock or a tall draft. */
 .chat-window[data-welcome] { overflow-y: auto; }
 .new-session-recent {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
-  width: min(calc(100% - 32px), var(--chat-content-max-width, 820px), 680px);
+  width: min(calc(100% - 32px), var(--chat-content-max-width, 820px), 720px);
   margin: var(--space-4) auto var(--space-3);
 }
 .new-session-recent h2 {

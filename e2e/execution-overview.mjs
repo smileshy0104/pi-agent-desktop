@@ -11,6 +11,7 @@ const modified = new Date().toISOString();
 const sessions = ['root', 'other', 'child'].map((id, i) => ({
   id, name: ['登录模块重构', '项目说明', '验证登录流程'][i], cwd, modified, created: modified,
   path:`${cwd}/${id}.jsonl`, firstMessage:'Example', messageCount:2, workspaceKind:'project',
+  ...(id === 'root' ? {branch:'refactor/login'} : {}),
   ...(id === 'child' ? {relation:{kind:'subagent', parentSessionId:'root', profile:'review', description:'检查会话管理逻辑', status:'completed'}} : {}),
 }));
 const messages = [{role:'user',content:'分析登录流程并验证变更。'},
@@ -75,6 +76,22 @@ try {
     });
     await page.goto(base+'/?session=root');
     const more = page.locator('.app-topbar-more-trigger');
+    const shortcut = page.locator('.workbench-overview-toggle');
+    const separator = page.locator('[data-resize-handle="right-panel"]');
+    if (width > 640) {
+      await page.locator('.workbench-branch').getByText('refactor/login').waitFor();
+      await page.locator('.app-topbar-title small').getByText('Orbit Web').waitFor();
+      await shortcut.click();
+      await page.locator('.execution-overview').waitFor();
+      assert.equal(await shortcut.getAttribute('aria-pressed'),'true');
+      assert.equal(await separator.getAttribute('aria-valuenow'),'360');
+      await separator.press('ArrowLeft');
+      assert.equal(await separator.getAttribute('aria-valuenow'),'372');
+      assert.equal(await page.evaluate(()=>localStorage.getItem('pi-right-panel-width')),null);
+      await shortcut.click();
+      await page.locator('.execution-overview').waitFor({state:'detached'});
+      assert.equal(await shortcut.getAttribute('aria-pressed'),'false');
+    }
     await more.click();
     const menu = page.locator('.app-topbar-more-menu');
     await menu.getByRole('menuitem',{name:/执行概览/}).hover();
@@ -97,6 +114,11 @@ try {
       const gap = el.getBoundingClientRect().left - icon.right;
       return icon.width <= 18 && gap >= 0 && gap <= 8;
     }), 'file icon keeps its intrinsic size beside the path');
+    if (width > 640) {
+      assert.equal(await separator.getAttribute('aria-valuenow'),'372');
+      await separator.press('Enter');
+      await page.waitForFunction(()=>Math.abs(document.getElementById('file-panel').offsetWidth-360)<=1);
+    }
     await page.screenshot({path:`${out}/workspace-${theme}.png`,animations:'disabled'});
     assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await panel.screenshot({path:`${out}/${theme}-${width}.png`,animations:'disabled'});
@@ -122,6 +144,22 @@ try {
       width: el.clientWidth, columns: getComputedStyle(el).gridTemplateColumns.split(' ').length,
     }));
     assert.equal(metrics.columns,metrics.width <= 500 ? 2 : 4,'summary metrics use balanced rows');
+    const answer = page.locator('.message-assistant[data-answer]').last();
+    assert.equal(await answer.locator('.message-author').innerText(),'Pi Agent');
+    const checkAnswerEdges = async () => {
+      const bounds = await answer.evaluate(el => {
+        const frame = el.getBoundingClientRect();
+        const body = el.querySelector('.message-assistant-content').getBoundingClientRect();
+        const files = el.querySelector('.turn-files-card').getBoundingClientRect();
+        return { right: files.right - frame.right, left: files.left - body.left, overflow: el.scrollWidth - el.clientWidth };
+      });
+      assert.ok(Math.abs(bounds.right) <= 1 && Math.abs(bounds.left) <= 1 && bounds.overflow <= 1, JSON.stringify(bounds));
+    };
+    await checkAnswerEdges();
+    assert.equal(await answer.locator('.message-assistant-model .message-meta').count(),1);
+    assert.equal(await answer.locator('.message-assistant-footer .message-meta').count(),0);
+    assert.ok(await page.locator('.app-topbar').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await page.screenshot({path:`${out}/conversation-${theme}.png`,animations:'disabled'});
     await summary.screenshot({path:`${out}/summary-${theme}.png`});
     if(width>640){
       await more.click();
@@ -131,6 +169,11 @@ try {
     const bar = page.locator('.turn-review-bar');
     await bar.getByText('auth.ts',{exact:true}).waitFor();
     await page.locator('.file-diff-view').waitFor();
+    if (width > 640) {
+      assert.equal(await separator.getAttribute('aria-valuenow'),String(Math.round(width * .42)));
+      await page.screenshot({path:`${out}/split-review-${theme}.png`,animations:'disabled'});
+      await checkAnswerEdges();
+    }
     await bar.getByText('标为已查看').click();
     await bar.getByText('已查看 1 / 2 个文件').waitFor();
     await page.locator('.right-panel-body').screenshot({path:`${out}/review-${theme}.png`,animations:'disabled'});

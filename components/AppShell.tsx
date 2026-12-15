@@ -139,6 +139,7 @@ type AutoNameStatus =
 const FILE_TREE_DEFAULT_WIDTH = 300;
 const AGENT_PANEL_WIDTH = 420;
 const EXECUTION_TAB = "execution:overview";
+const OVERVIEW_DEFAULT_WIDTH = 360;
 const FILE_TREE_MIN_WIDTH = 220;
 const FILE_TREE_MAX_WIDTH = 520;
 const FILE_TREE_PREVIEW_MIN_WIDTH = 240;
@@ -317,6 +318,8 @@ export function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(() => !initialNavigation.sidebarCollapsed);
   const desktopSidebarOpenRef = useRef(!initialNavigation.sidebarCollapsed);
   const [rightPanelOpen, setRightPanelOpen] = useState(false);
+  const [activeFileTabId, setActiveFileTabId] = useState<string | null>(null);
+  const overviewActive = activeFileTabId === EXECUTION_TAB;
   const [rightPanelExpanded, setRightPanelExpanded] = useState(false);
   // Which pages and panels get opened, for "Send error reports and usage data" (lib/telemetry/).
   useEffect(() => { if (workspaceView) trackUsage(`page.${workspaceView}`); }, [workspaceView]);
@@ -370,7 +373,9 @@ export function AppShell() {
   const macLightsOverPanel = desktopChrome.isMacOS && rightPanelOpen && (rightPanelFullWidth || isMobile);
   const windowDrag = useWindowDrag();
   const sidebarWidthRef = useRef(SIDEBAR_DEFAULT_WIDTH);
-  const rightPanelWidthRef = useRef(RIGHT_PANEL_FALLBACK_WIDTH);
+  const filePanelWidthRef = useRef(RIGHT_PANEL_FALLBACK_WIDTH);
+  const overviewWidthRef = useRef(OVERVIEW_DEFAULT_WIDTH);
+  const rightPanelWidthRef = overviewActive ? overviewWidthRef : filePanelWidthRef;
   const fileTreeWidthRef = useRef(FILE_TREE_DEFAULT_WIDTH);
   const getResponsiveRightPanelWidth = useCallback(
     () => typeof window === "undefined"
@@ -386,7 +391,7 @@ export function AppShell() {
         rightPanelOpen,
         rightPanelWidth: rightPanelWidthRef.current,
       }),
-    [rightPanelOpen],
+    [rightPanelOpen, rightPanelWidthRef],
   );
   const getResponsiveRightPanelMaxWidth = useCallback(
     () => typeof window === "undefined"
@@ -409,7 +414,7 @@ export function AppShell() {
     storageKey: "pi-sidebar-width",
     widthRef: sidebarWidthRef,
   });
-  const rightPanelResizer = useResizablePanel({
+  const filePanelResizer = useResizablePanel({
     ariaLabel: translate("layout.resizeFilePanel"),
     cssVariable: "--right-panel-width",
     defaultWidth: RIGHT_PANEL_FALLBACK_WIDTH,
@@ -418,9 +423,24 @@ export function AppShell() {
     growthDirection: "left",
     maxWidth: RIGHT_PANEL_MAX_WIDTH,
     minWidth: RIGHT_PANEL_MIN_WIDTH,
+    persistClamp: false,
     storageKey: "pi-right-panel-width",
-    widthRef: rightPanelWidthRef,
+    widthRef: filePanelWidthRef,
   });
+  // The narrow activity column must not overwrite the user's file/Diff width.
+  const overviewResizer = useResizablePanel({
+    ariaLabel: translate("layout.resizeOverview"),
+    cssVariable: "--right-panel-width",
+    defaultWidth: OVERVIEW_DEFAULT_WIDTH,
+    getMaxWidth: getResponsiveRightPanelMaxWidth,
+    growthDirection: "left",
+    maxWidth: RIGHT_PANEL_MAX_WIDTH,
+    minWidth: RIGHT_PANEL_MIN_WIDTH,
+    persistClamp: false,
+    storageKey: "pi-execution-overview-width",
+    widthRef: overviewWidthRef,
+  });
+  const rightPanelResizer = overviewActive ? overviewResizer : filePanelResizer;
   const getFileTreeMaxWidth = useCallback(
     () => {
       const availablePanelWidth = typeof window === "undefined"
@@ -438,7 +458,7 @@ export function AppShell() {
         ),
       );
     },
-    [],
+    [rightPanelWidthRef],
   );
   const fileTreeResizer = useResizablePanel({
     ariaLabel: translate("layout.resizeFileTree"),
@@ -760,7 +780,6 @@ export function AppShell() {
   const [reviewSlot, setReviewSlot] = useState<HTMLDivElement | null>(null);
   // The overview shares the viewer tab lifecycle but never denotes a file on disk.
   const persistedFileTabs = useMemo(() => fileTabs.filter(tab => tab.kind !== "execution"), [fileTabs]);
-  const [activeFileTabId, setActiveFileTabId] = useState<string | null>(null);
   const [terminalTabs, setTerminalTabs] = useState<TerminalTab[]>([]);
   const [terminalsRestored, setTerminalsRestored] = useState(false);
   // Terminals sit together, as right-panel tabs or in a dock below the chat.
@@ -2210,6 +2229,8 @@ export function AppShell() {
       : showChat
         ? translate(isChatWorkspaceActive ? "sidebar.newChatTitle" : "appshell.newTask")
         : PRODUCT_NAME;
+  const showProjectCrumb = !pageOpen && !isChatWorkspaceActive && Boolean(activeCwdName);
+  const topBarBranch = showProjectCrumb ? selectedSession?.branch : undefined;
   const topBarSubtitle = pageOpen
     ? ""
     : isChatWorkspaceActive
@@ -2569,9 +2590,13 @@ export function AppShell() {
               </svg>
             </button>
           )}
-          <div className="app-topbar-title" title={topBarTitle}>
-            <span>{topBarTitle}</span>
-            <small>{topBarSubtitle}</small>
+          <div className="app-topbar-title" title={topBarTitle} data-project={showProjectCrumb || undefined}>
+            {topBarSubtitle && <small title={topBarSubtitle}>
+              {showProjectCrumb && <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>}
+              <bdi>{topBarSubtitle}</bdi>
+              {showProjectCrumb && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>}
+            </small>}
+            <span dir="auto">{topBarTitle}</span>
           </div>
           {showChat && !pageOpen && projectTrust?.requiresTrust && !projectTrust.trusted && (
             <button
@@ -2613,6 +2638,25 @@ export function AppShell() {
           )}
           {showChat && !pageOpen && (
             <div className="app-topbar-actions" style={{ display: "flex", alignItems: "stretch", height: "100%" }}>
+              {topBarBranch && (
+                <span className="workbench-branch" title={`${translate("session.gitBranch")}: ${topBarBranch}`}>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+                    <circle cx="6" cy="5" r="2.5" /><circle cx="6" cy="19" r="2.5" /><circle cx="18" cy="6" r="2.5" />
+                    <path d="M6 7.5v9m12-8c0 6-12 1-12 8" />
+                  </svg>
+                  <bdi>{topBarBranch}</bdi>
+                </span>
+              )}
+              {selectedSession && !isChatWorkspaceActive && (
+                <button type="button" className="native-toolbar-button workbench-overview-toggle"
+                  aria-label={translate("execution.title")} title={translate("execution.title")}
+                  aria-controls="file-panel" aria-pressed={rightPanelOpen && overviewActive}
+                  onClick={rightPanelOpen && overviewActive ? handleRightPanelClose : openExecution}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m3 6 2 2 4-5M3 16l2 2 4-5M13 6h8m-8 10h8" />
+                  </svg>
+                </button>
+              )}
               {/* Branches opens from the More menu; this instance only hosts its dropdown. */}
               {!isChatWorkspaceActive && sessionHasBranches && (
                 <BranchNavigator
@@ -3482,7 +3526,7 @@ export function AppShell() {
           aria-controls="file-panel"
           className={`panel-resize-handle right-panel-resize-handle${rightPanelResizer.isResizing ? " is-resizing" : ""}`}
           data-resize-handle="right-panel"
-          title={`${translate("layout.resizeFilePanel")}: ${translate("layout.resizeHint")} · ${translate("files.closePanelHint")}`}
+          title={`${translate(overviewActive ? "layout.resizeOverview" : "layout.resizeFilePanel")}: ${translate("layout.resizeHint")} · ${translate("files.closePanelHint")}`}
         />
       )}
 

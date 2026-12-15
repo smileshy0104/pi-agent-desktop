@@ -2351,7 +2351,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
           e.target.value = "";
         }}
       />}
-      <div style={{ maxWidth: "var(--chat-content-max-width, 820px)", margin: "0 auto" }}>
+      <div className="composer-column" style={{ maxWidth: "var(--chat-content-max-width, 820px)", margin: "0 auto" }}>
         {workspaceUnavailable
           ? <WorkspaceUnavailableBanner workspace={workspaceUnavailable} onRecheck={onRecheckWorkspace} />
           : <ModelErrorBanner error={modelError} />}
@@ -2959,6 +2959,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
           <div
             ref={composerRef}
             className="chat-composer"
+            data-layout={compact ? undefined : composerTier}
             // Tints the card's hairline (native-theme.css): a shell command, or a
             // run that will take this message as a steer / follow-up.
             data-state={compact ? undefined : bashMode ? "bash" : undefined}
@@ -3110,28 +3111,15 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
             {compact && t(showStop ? "chat.stop" : "chat.send")}
           </button>
           </div>
-          {/* Session controls sit below the input card, not inside it. */}
-          </div>
-
-        {/* Bash mode status label */}
-        {bashMode && (
-          <div className="text-xs px-2 py-1" style={{ color: bashExcluded ? "var(--text-muted)" : "var(--success)", marginTop: 4 }}>
-             {t("chat.shell")} · {bashExcluded ? t("chat.outputLocal") : t("chat.outputModel")}
-          </div>
-        )}
-
-        {/* Bottom bar: left | center (context) | right */}
+        {/* Keep Send outside the collapsible controls, even when it shares their visual row. */}
         {!compact && <div className="chat-composer-controls" style={{
-          marginTop: 6,
           display: isNarrow ? "grid" : "flex",
-          gridTemplateColumns: isNarrow ? "auto minmax(0, 1fr) auto" : undefined,
+          gridTemplateColumns: isNarrow ? "minmax(0, 1fr) auto" : undefined,
           alignItems: "center",
           gap: 6,
         }}>
 
-          {/* LEFT: project context + model selector (idle) or steer/followup toggle (streaming) */}
-
-          <div style={{ flex: isNarrow ? "1 1 auto" : "0 0 auto", minWidth: 0, display: "flex", alignItems: "center", gap: 2 }}>
+          <div className="composer-context-group">
             {projectLabel && (
               <ComposerProjectChip
                 menuRef={projectDropdownRef}
@@ -3170,10 +3158,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
             <ContextUsageRing contextUsage={contextUsage} sessionStats={sessionStats} onOpenStats={onSessionStatsPanelOpen} />
           </div>
 
-          {/* spacer */}
-          {!isNarrow && <div style={{ flex: 1 }} />}
-
-          {/* RIGHT: thinking + tools preset + compact + sound (idle) | Stop + sound (streaming) */}
+          {/* Reasoning, tool preset and automation stay independently reachable. */}
           <div ref={controlsMenuRef} style={{
             flex: "0 0 auto",
             display: "flex",
@@ -3495,6 +3480,12 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
           </div>
 
         </div>}
+          </div>
+          {bashMode && (
+            <div className="text-xs px-2 py-1" style={{ color: bashExcluded ? "var(--text-muted)" : "var(--success)", marginTop: 4 }}>
+              {t("chat.shell")} · {bashExcluded ? t("chat.outputLocal") : t("chat.outputModel")}
+            </div>
+          )}
         </div>
         {fresh && (
           <div className="composer-starter-slot">
