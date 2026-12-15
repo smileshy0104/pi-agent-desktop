@@ -9,6 +9,7 @@ import { useEditHistoryShortcut } from "@/hooks/useEditHistoryShortcut";
 import { useNativeAppMenu } from "@/hooks/useNativeAppMenu";
 import { selectProjectDirectoryNative } from "./ProjectPicker";
 import { SessionSidebar } from "./SessionSidebar";
+import type { RecentWork } from "./recent-work";
 import { ChatWindow } from "./ChatWindow";
 import { AppNoticeShelf } from "./AppNoticeShelf";
 import { appNotify, updateAppNotice } from "@/lib/notification-store";
@@ -246,6 +247,7 @@ export function AppShell() {
   const [changesCount, setChangesCount] = useState(0);
   const [changesCollapsed, setChangesCollapsed] = useState(true);
   const [sessionCatalog, setSessionCatalog] = useState<SessionInfo[]>([]);
+  const [recentWork, setRecentWork] = useState<RecentWork | null>(null);
   const [availableProjectRoots, setAvailableProjectRoots] = useState<string[]>([]);
   const handleSessionsChange = useCallback((sessions: SessionInfo[]) => {
     setSessionCatalog(sessions);
@@ -2270,6 +2272,8 @@ export function AppShell() {
         onBackgroundTaskDone={handleBackgroundTaskDone}
         onRunningSessionIdsChange={handleRunningSessionIdsChange}
         onSessionsChange={handleSessionsChange}
+        recentCwd={selectedSession ? null : effectiveNewSessionCwd}
+        onRecentWork={setRecentWork}
         onOpenTasks={handleOpenTasks}
         onWaitingTasksChange={setWaitingTasksKey}
         tasksOpen={tasksOpen}
@@ -3257,6 +3261,7 @@ export function AppShell() {
               initialScrollPosition={selectedSession ? sessionScrollPositionsRef.current.get(selectedSession.id) ?? null : null}
               onScrollPositionChange={handleSessionScrollPositionChange}
               sessionRunning={Boolean(selectedSession && runningSessionIds.has(selectedSession.id))}
+              recentWork={recentWork}
               newSessionCwd={effectiveNewSessionCwd}
               newSessionDraftKey={newSessionDraftKey}
               onAgentEnd={handleAgentEnd}

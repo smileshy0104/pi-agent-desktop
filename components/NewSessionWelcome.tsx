@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
+import { formatRelativeTime } from "@/lib/i18n/format";
+import type { RecentWork } from "./recent-work";
 
 interface Props {
   /** Folder the new session will run in; its last segment names the project. */
@@ -47,6 +49,25 @@ export function NewSessionWelcome({ cwd, isChat }: Props) {
           : t("welcome.subtitleProject", { project })}
       </p>
     </div>
+  );
+}
+
+export function RecentSessions({ items, onOpen }: { items: RecentWork["items"]; onOpen: (id: string) => void }) {
+  const { t, locale } = useI18n();
+  if (!items.length) return null;
+  return (
+    <section className="new-session-recent" aria-label={t("welcome.recentTitle")}>
+      <h2>{t("welcome.recentTitle")}</h2>
+      {items.map(({ id, title, state, modified }) => (
+        <button key={id} type="button" onClick={() => onOpen(id)} data-state={state}>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" aria-hidden="true">
+            <path d="M21 11.5a9 9 0 0 1-9 9 10 10 0 0 1-4-.9L3 21l1.4-5A9 9 0 1 1 21 11.5Z" />
+          </svg>
+          <span dir="auto" title={title}>{title}</span>
+          <small>{state === "idle" ? formatRelativeTime(modified, locale) : t(`tasks.section.${state}`)}</small>
+        </button>
+      ))}
+    </section>
   );
 }
 

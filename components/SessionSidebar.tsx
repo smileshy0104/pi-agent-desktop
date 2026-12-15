@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useState, useCallback, useRef, useSyncExternalStore, type ReactNode } from "react";
 import type { SessionInfo, SessionWorkspaceKind } from "@/lib/types";
 import { listSessionFamilies, sideChatTitle } from "@/lib/session-family";
+import { recentWork, type RecentWork } from "./recent-work";
 import {
   buildSessionTree,
   countTreeDescendants,
@@ -117,6 +118,8 @@ interface Props {
   onBackgroundTaskDone?: () => void;
   onRunningSessionIdsChange?: (ids: Set<string>) => void;
   onSessionsChange?: (sessions: SessionInfo[]) => void;
+  recentCwd?: string | null;
+  onRecentWork?: (work: RecentWork | null) => void;
   onProjectsChange?: (projectRoots: string[]) => void;
   headerControls?: ReactNode;
   /** Opens the Scheduled page; the row under New Session is absent without it. */
@@ -302,7 +305,7 @@ const NO_LEGACY_UI_FLAGS: LegacySessionUiFlags = {
   archivedProjectRoots: [],
 };
 
-export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSession, initialSessionId, skipInitialProjectSelection, onInitialRestoreDone, refreshKey, onSessionDeleted, selectedCwd: selectedCwdProp, onCwdChange, onChatWorkspaceCwdChange, onProjectsChange, onBackgroundTaskDone, onRunningSessionIdsChange, onSessionsChange, headerControls, onOpenTerminal, onOpenScheduled, scheduledOpen = false, onOpenArtifacts, artifactsOpen = false, onOpenTasks, onWaitingTasksChange, tasksOpen = false }: Props) {
+export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSession, initialSessionId, skipInitialProjectSelection, onInitialRestoreDone, refreshKey, onSessionDeleted, selectedCwd: selectedCwdProp, onCwdChange, onChatWorkspaceCwdChange, onProjectsChange, onBackgroundTaskDone, onRunningSessionIdsChange, onSessionsChange, recentCwd, onRecentWork, headerControls, onOpenTerminal, onOpenScheduled, scheduledOpen = false, onOpenArtifacts, artifactsOpen = false, onOpenTasks, onWaitingTasksChange, tasksOpen = false }: Props) {
   const { t } = useI18n();
   const [allSessions, setAllSessions] = useState<SessionInfo[]>([]);
   const [chatWorkspaceCwd, setChatWorkspaceCwd] = useState<string | null>(null);
@@ -875,6 +878,17 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
   useEffect(() => {
     onSessionsChange?.(allSessions);
   }, [allSessions, onSessionsChange]);
+
+  useEffect(() => {
+    if (!onRecentWork) return;
+    if (!recentCwd || !sessionUiSynced) return onRecentWork(null);
+    onRecentWork(recentWork(allSessions, recentCwd, isChatCwd(recentCwd), {
+      chatRoot: chatWorkspaceCwd, projectRoot: projectRootFor(recentCwd),
+      archived: archivedSessions, archivedProjects: archivedProjectRoots,
+      waiting: waitingTaskIds, running: runningSessionIds,
+    }));
+  }, [allSessions, recentCwd, onRecentWork, sessionUiSynced, isChatCwd, chatWorkspaceCwd, projectRootFor,
+    archivedSessions, archivedProjectRoots, waitingTaskIds, runningSessionIds]);
 
   useEffect(() => {
     const previous = previousRunningSessionIdsRef.current;
@@ -1598,6 +1612,8 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
     }
   }
   const hiddenChatFamilyCount = chatFamilies.length - visibleChatFamilies.length;
+  const projectWaitingCount = projectsSectionFolded && waitingCount > 0
+    ? activeProjects.reduce((sum, group) => sum + waitingTaskCount(group.sessions, waitingTaskIds), 0) : 0;
   const chatWaitingCount = chatsFolded && waitingTaskIds.size > 0
     ? chatFamilies.filter(({ root, subagents }) => waitingTaskIds.has(root.id) || subagents.some((s) => waitingTaskIds.has(s.id))).length
     : 0;
@@ -2221,11 +2237,11 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
         )}
       </div>
       {(onOpenTasks || onOpenScheduled || onOpenArtifacts) && (
-        <div className="sidebar-workspace-links">
+        <nav className="sidebar-workspace-links" aria-label={t("sidebar.workspaceNav")}>
           {onOpenTasks && <TasksSidebarRow active={tasksOpen} runningCount={runningSessionIds.size} waitingCount={waitingCount} onOpen={onOpenTasks} />}
           {onOpenScheduled && <ScheduledSidebarRow active={scheduledOpen} onOpen={onOpenScheduled} />}
           {onOpenArtifacts && <ArtifactsSidebarRow active={artifactsOpen} onOpen={onOpenArtifacts} />}
-        </div>
+        </nav>
       )}
       {/* Chats sit beside Projects: the same session model and event stream,
           but a model-only workspace that never enters project grouping. */}
@@ -2251,7 +2267,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
             title={t(chatsFolded ? "sidebar.expandChats" : "sidebar.collapseChats")}
             onClick={() => setChatsFolded(!chatsCollapsed)}
           >
-            <span className="sidebar-project-tree-title">{t("sidebar.chats")}</span>
+            <span className="sidebar-project-tree-title">{t("sidebar.recentChats")}</span>
             {/* A folded section hides its rows, so the count and any running or
                 unread chips stay readable on the header, like a folded project. */}
             {chatsFolded && chatFamilies.length > 0 && (
@@ -2357,6 +2373,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
             onClick={() => writeProjectsSectionCollapsed(!projectsSectionCollapsed)}
           >
             <span className="sidebar-project-tree-title">{t("sidebar.projects")}</span>
+            {projectWaitingCount > 0 && <WaitingIndicator count={projectWaitingCount} />}
             {/* Count active project groups, not sessions or archived projects. */}
             <span className="sidebar-project-tree-count">({activeProjects.length})</span>
           </button>

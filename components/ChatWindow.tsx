@@ -21,7 +21,8 @@ import { groupToolSteps, stepKind, summarizeToolSteps } from "@/lib/tool-step-gr
 import { useReportDesktopReady } from "./desktop";
 import { MarkdownBody } from "./MarkdownBody";
 import { ChatInput, type ChatInputHandle } from "./ChatInput";
-import { NewSessionWelcome } from "./NewSessionWelcome";
+import { NewSessionWelcome, RecentSessions } from "./NewSessionWelcome";
+import type { RecentWork } from "./recent-work";
 import { ConversationNavigator, type ConversationTurnLocation } from "./ConversationNavigator";
 import { ExtensionWidgets } from "./ExtensionWidgets";
 import { ExtensionStatusLine, formatExtensionStatusLine } from "./ExtensionStatusLine";
@@ -62,6 +63,7 @@ interface Props {
   session: SessionInfo | null;
   executionTarget?: ExecutionTarget;
   reviewTarget?: ReviewTarget;
+  recentWork?: RecentWork | null;
   workspaceKind?: SessionWorkspaceKind;
   searchTarget?: { sessionId: string; entryId: string; blockIndex?: number } | null;
   onSearchTargetHandled?: (target: { sessionId: string; entryId: string }) => void;
@@ -303,7 +305,7 @@ function ProcessDetailsGroup({ messageCount, toolCallCount, defaultExpanded = fa
   );
 }
 
-export function ChatWindow({ session, executionTarget, reviewTarget, workspaceKind, searchTarget, onSearchTargetHandled, initialScrollPosition, onScrollPositionChange, sessionRunning, newSessionCwd, newSessionDraftKey, onAgentEnd, onSessionEnded, onAttentionNeeded, onSessionCreated, onSessionForked, modelsRefreshKey, workspaceUnavailable, onRecheckWorkspace, chatInputRef, onBranchDataChange, onSystemPromptChange, onSystemToolsChange, onSystemInfoLoaderChange, onSessionStatsChange, onSessionStatsPanelOpen, onOpenSettings, onOpenModelsConfig, onContextUsageChange, onOpenFile, onOpenSession, panel = false, onSideSession, onSelectProject, projectOptions, onProjectChange, onProjectFilesImported, quoteSelectionEnabled = true, conversationNavigatorEnabled = true, initialPrompt, onInitialPromptConsumed, soundEnabled = true, playDoneSound = () => {}, unlockAudio }: Props) {
+export function ChatWindow({ session, executionTarget, reviewTarget, workspaceKind, searchTarget, onSearchTargetHandled, initialScrollPosition, onScrollPositionChange, sessionRunning, newSessionCwd, newSessionDraftKey, onAgentEnd, onSessionEnded, onAttentionNeeded, onSessionCreated, onSessionForked, modelsRefreshKey, workspaceUnavailable, onRecheckWorkspace, chatInputRef, onBranchDataChange, onSystemPromptChange, onSystemToolsChange, onSystemInfoLoaderChange, onSessionStatsChange, onSessionStatsPanelOpen, onOpenSettings, onOpenModelsConfig, onContextUsageChange, onOpenFile, onOpenSession, recentWork, panel = false, onSideSession, onSelectProject, projectOptions, onProjectChange, onProjectFilesImported, quoteSelectionEnabled = true, conversationNavigatorEnabled = true, initialPrompt, onInitialPromptConsumed, soundEnabled = true, playDoneSound = () => {}, unlockAudio }: Props) {
   const { t } = useI18n();
   const isMobile = useIsMobile();
   const chatOnly = workspaceKind === "chat" || session?.workspaceKind === "chat";
@@ -983,6 +985,7 @@ export function ChatWindow({ session, executionTarget, reviewTarget, workspaceKi
     return map;
   }, [activeToolResults, messages]);
   const inputHistory = useMemo(() => buildComposerHistory(messages), [messages]);
+  const openReviewRef = useRef<((path: string) => void) | null>(null);
   const reviewCwd = reviewTarget && session && !chatOnly && !panel && !loading && !sessionBusy
     && !streamState.isStreaming && !isCompacting && !retryInfo ? session.cwd : undefined;
   const summary = useMemo(() => reviewCwd ? summarizeTurn(messages, turnAnchors, entryIds, reviewCwd) : null,
@@ -1319,6 +1322,7 @@ export function ChatWindow({ session, executionTarget, reviewTarget, workspaceKi
     <div
       className="chat-window chat-content relative flex h-full min-w-0 flex-col overflow-hidden"
       data-session-busy={sessionBusy ? "true" : undefined}
+      data-welcome={isEmptyNew || undefined}
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
@@ -1333,6 +1337,7 @@ export function ChatWindow({ session, executionTarget, reviewTarget, workspaceKi
           runningIds={executionTarget.runningIds}
           onSelect={executionTarget.onSelect}
           onReturn={executionTarget.onReturn}
+          onOpenDiff={reviewTarget && (path => (openReviewRef.current ?? reviewTarget.openDiff)(path))}
           messages={messages}
           anchors={turnAnchors}
           hasEarlier={hasEarlierMessages}
@@ -1739,7 +1744,7 @@ export function ChatWindow({ session, executionTarget, reviewTarget, workspaceKi
             )}
 
             {summary && reviewTarget && session && (
-              <TurnSummary key={`${session.id}:${summary.id}`} summary={summary} review={reviewTarget} cwd={session.cwd} />
+              <TurnSummary key={`${session.id}:${summary.id}`} summary={summary} review={reviewTarget} openRef={openReviewRef} cwd={session.cwd} />
             )}
             <div ref={promptAnchorSpacerRef} aria-hidden="true" />
             <div ref={composerOverlaySpacerRef} aria-hidden="true" />
@@ -1904,6 +1909,10 @@ export function ChatWindow({ session, executionTarget, reviewTarget, workspaceKi
           />
         )}
         {chatInputElement}
+        {isEmptyNew && !panel && !extensionUiWaiting && !workspaceUnavailable && onOpenSession
+          && recentWork && recentWork.cwd === newSessionCwd && recentWork.chat === chatOnly && (
+            <RecentSessions items={recentWork.items} onOpen={onOpenSession} />
+          )}
         {(belowEditorWidgets.length > 0 || hasExtensionStatus) && (
           <div className={`extension-status-shelf${belowEditorWidgets.length > 0 ? " has-widgets" : ""}${hasExtensionStatus ? " has-status" : ""}`}>
             {belowEditorWidgets.length > 0 && <ExtensionWidgets widgets={belowEditorWidgets} />}

@@ -67,6 +67,10 @@ try {
     assert.equal(await row.evaluate(el => el.scrollWidth <= el.clientWidth), true);
     if (touch) assert.ok((await search.boundingBox()).height >= 44);
     await page.locator("#root").screenshot({path:`${out}/${theme}-${width}.png`});
+    const projects = page.locator('.sidebar-project-tree-header:not(.sidebar-chats-header) .sidebar-chats-title');
+    await projects.click();
+    await projects.locator('.is-waiting').waitFor({timeout:3000});
+    await projects.click();
     await project.press("ArrowLeft");
     await project.locator(".is-waiting").waitFor({timeout:3000});
     await search.fill("订单接口");

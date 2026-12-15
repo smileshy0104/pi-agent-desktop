@@ -17,13 +17,19 @@ const messages = [{role:'user',content:'分析登录流程并验证变更。'},
   {role:'assistant',model:'fixture',provider:'test',content:[{type:'toolCall',toolCallId:'p',toolName:'update_plan',input:{plan:[{step:'分析登录流程',status:'completed'},{step:'运行测试',status:'in_progress'}]}}]},
   {role:'toolResult',toolCallId:'p',toolName:'update_plan',content:[{type:'text',text:'OK'}],durationMs:40},
   {role:'assistant',model:'fixture',provider:'test',content:[{type:'toolCall',toolCallId:'r',toolName:'read',input:{path:'auth.ts'}}]},
-  {role:'toolResult',toolCallId:'r',toolName:'read',content:[{type:'text',text:'OK'}],durationMs:129}];
+  {role:'toolResult',toolCallId:'r',toolName:'read',content:[{type:'text',text:'OK'}],durationMs:129},
+  {role:'assistant',model:'fixture',provider:'test',content:[{type:'toolCall',toolCallId:'w',toolName:'edit',input:{path:'auth.ts',oldText:'false',newText:'true'}}]},
+  {role:'toolResult',toolName:'edit',toolCallId:'w',content:[{type:'text',text:'OK'}]}];
 const usage = { input: 100, output: 50, cacheRead: 0, cacheWrite: 0, cost: { total: 0.02 } };
 const reviewHistory = [
   { role: 'user', content: '更新登录模块和测试。', timestamp: 1000 },
   { role: 'assistant', model: 'fixture', provider: 'test', usage, content: ['auth.ts', 'auth.test.ts'].map(path =>
     ({ type: 'toolCall', toolName: 'write', toolCallId: path, input: { path, content: 'export const ok = true;' } })) },
   ...['auth.ts', 'auth.test.ts'].map(path => ({ role: 'toolResult', toolName: 'write', toolCallId: path, content: [{ type: 'text', text: 'OK' }] })),
+  { role: 'assistant', model: 'fixture', provider: 'test', usage: {...usage,cost:{total:0.01}}, content:[
+    { type:'toolCall', toolName:'bash', toolCallId:'verify', input:{command:'node --test'} },
+  ] },
+  { role:'toolResult',toolName:'bash',toolCallId:'verify',content:[{type:'text',text:'# tests 24\n# suites 2\n# pass 23\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 504.1'}] },
   { role: 'assistant', model: 'fixture', provider: 'test', usage, timestamp: 8000, durationMs: 1000, stopReason: 'stop',
     content: [{ type: 'text', text: '已更新登录模块和测试文件。' }] },
 ];
@@ -58,7 +64,8 @@ try {
         return route.fulfill({json: file === `${cwd}/auth.ts` ? {supported:true,status:'modified',
           patch:'--- a/auth.ts\n+++ b/auth.ts\n@@ -1 +1 @@\n-export const ok = false;\n+export const ok = true;\n'} : {supported:false}});
       }
-      const json = path === '/api/sessions' ? {sessions,sessionListVersion:1,runningSessionIds:[]}
+      const json = path === '/api/sessions' ? {sessions,sessionListVersion:1,runningSessionIds:[],waitingTaskSessionIds:['other']}
+        : path === '/api/sessions/ui-state' ? {state:{version:1,revision:0,sessions:{},projects:{}}}
         : info ? {info,sessionId:info.id,filePath:info.path,tree:[],leafId:null,context:{messages:history,entryIds:history.map((_,i)=>String(i)),oldestEntryId:'0',hasMore:false,thinkingLevel:'off',model:null}}
         : path === '/api/models' ? {models:{},modelList:[]}
         : path === '/api/worktrees' ? {worktrees:[]}
@@ -80,7 +87,17 @@ try {
       window.emitAgent({type:'tool_execution_start',toolName:'bash',toolCallId:'b'});
     });
     await panel.locator('code').filter({hasText:'bash'}).waitFor();
-    assert.equal(await panel.locator('code').count(),3);
+    assert.equal(await panel.locator('code').count(),4);
+    assert.equal(await panel.locator('.execution-plan-meter [data-state=completed]').count(),1);
+    assert.equal(await panel.locator('.execution-plan-meter [data-state=in_progress]').count(),1);
+    const label = panel.locator('.execution-file-path').filter({hasText:'auth.ts'});
+    await label.waitFor();
+    assert.ok(await label.evaluate(el => {
+      const icon = el.previousElementSibling.getBoundingClientRect();
+      const gap = el.getBoundingClientRect().left - icon.right;
+      return icon.width <= 18 && gap >= 0 && gap <= 8;
+    }), 'file icon keeps its intrinsic size beside the path');
+    await page.screenshot({path:`${out}/workspace-${theme}.png`,animations:'disabled'});
     assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await panel.screenshot({path:`${out}/${theme}-${width}.png`,animations:'disabled'});
     await panel.locator('.execution-child').click();
@@ -96,10 +113,21 @@ try {
     review = true;
     await page.goto(base+'/?session=root');
     const summary = page.locator('.turn-summary');
-    await summary.getByText('$0.04').waitFor();
+    await summary.getByText('$0.05').waitFor();
+    await summary.getByText('23 / 24').waitFor();
+    await summary.locator('summary').click();
+    await summary.getByText(/23 通过 · 0 失败 · 1 跳过/).waitFor();
     await summary.getByText('8s').waitFor();
+    const metrics = await summary.locator('dl').evaluate(el => ({
+      width: el.clientWidth, columns: getComputedStyle(el).gridTemplateColumns.split(' ').length,
+    }));
+    assert.equal(metrics.columns,metrics.width <= 500 ? 2 : 4,'summary metrics use balanced rows');
     await summary.screenshot({path:`${out}/summary-${theme}.png`});
-    await summary.getByRole('button',{name:'审查文件'}).click();
+    if(width>640){
+      await more.click();
+      await menu.getByRole('menuitem',{name:/执行概览/}).click();
+      await panel.locator('.execution-files-section').getByText('auth.ts',{exact:true}).click();
+    } else await summary.getByRole('button',{name:'审查文件'}).click();
     const bar = page.locator('.turn-review-bar');
     await bar.getByText('auth.ts',{exact:true}).waitFor();
     await page.locator('.file-diff-view').waitFor();
@@ -116,6 +144,15 @@ try {
     await bar.getByText('标为未查看').click();
     await bar.getByText('已查看 1 / 2 个文件').waitFor();
     assert.ok(await bar.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    if(width>640){
+      await page.locator('.sidebar-new-row').click();
+      const recent=page.locator('.new-session-recent');
+      await recent.getByText('项目说明',{exact:true}).waitFor();
+      assert.equal(await recent.locator('button').count(),2,'nested agents are not resume targets');
+      await page.screenshot({path:`${out}/home-${theme}.png`,animations:'disabled'});
+      await recent.getByText('项目说明',{exact:true}).click();
+      await page.getByText('另一条会话',{exact:true}).first().waitFor();
+    }
     assert.deepEqual(errors,[]);
     console.log('PASS',width,theme);
     await page.close();

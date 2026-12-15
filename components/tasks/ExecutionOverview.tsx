@@ -7,6 +7,9 @@ import { phaseLabel } from "@/lib/chat-phase-label";
 import { formatStepSeconds } from "@/lib/tool-step-groups";
 import type { AgentMessage, SessionInfo } from "@/lib/types";
 import { executionDetails } from "./execution";
+import { extractTurnWrittenFiles } from "@/lib/turn-written-files";
+import { getFileName, getRelativeFilePath } from "@/lib/file-paths";
+import { getFileIcon } from "../FileIcons";
 
 export interface ExecutionTarget {
   slot: HTMLElement;
@@ -28,6 +31,7 @@ interface Props extends Omit<ExecutionTarget, "slot"> {
   compacting: boolean;
   retrying: boolean;
   observedStart?: number;
+  onOpenDiff?: (path: string) => void;
 }
 
 // Only this leaf ticks. A run joined on reconnect has no local start time.
@@ -43,13 +47,15 @@ function Elapsed({ start }: { start: number }) {
 
 export const ExecutionOverview = memo(function ExecutionOverview({
   session, messages, anchors, hasEarlier, phase, busy, loading, waiting, compacting, retrying,
-  observedStart, members, runningIds, onSelect, onReturn,
+  observedStart, members, runningIds, onSelect, onReturn, onOpenDiff,
 }: Props) {
   const { t } = useI18n();
   const livePhase = busy ? phase : null;
-  const { operations, executed, plan, partial } = useMemo(
-    () => executionDetails(messages, anchors, livePhase), [messages, anchors, livePhase],
-  );
+  const { operations, executed, plan, partial, files } = useMemo(() => {
+    const turn = executionDetails(messages, anchors, livePhase);
+    const files = turn.partial || !session.cwd ? [] : extractTurnWrittenFiles(turn.blocks, turn.results, session.cwd);
+    return { ...turn, files };
+  }, [messages, anchors, livePhase, session.cwd]);
   const children = members.filter(member => member.relation?.kind === "subagent"
     && member.relation.parentSessionId === session.id);
   const activity = waiting ? t("tasks.waiting") : compacting ? t("tasks.activity.compacting")
@@ -67,11 +73,51 @@ export const ExecutionOverview = memo(function ExecutionOverview({
         {waiting && <button type="button" className="native-button" onClick={onReturn}>{t("execution.return")}</button>}
       </header>
       {plan && (
-        <section>
+        <section className="execution-plan-section">
           <h4>{t("execution.plan")} <span>{plan.filter(step => step.status === "completed").length} / {plan.length}</span></h4>
+          <div className="execution-plan-meter" aria-hidden="true">
+            {plan.map(({ status }, i) => <span key={i} data-state={status} />)}
+          </div>
           <ol>{plan.map(({ step, status }, i) => (
             <li key={i} data-state={status}><span dir="auto">{step}</span><small>{t(`execution.step.${status}`)}</small></li>
           ))}</ol>
+        </section>
+      )}
+      {children.length > 0 && (
+        <section>
+          <h4>{t("execution.children")} <span>{children.length}</span></h4>
+          {children.map(child => {
+            const relation = child.relation;
+            if (relation?.kind !== "subagent") return null;
+            const status = runningIds.has(child.id) ? "running" : relation.status;
+            return (
+              <button key={child.id} type="button" className="execution-child" data-state={status} onClick={() => onSelect(child)}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+                  <circle cx="12" cy="8" r="4" /><path d="M4 21v-2a8 5 0 0 1 16 0v2" />
+                </svg>
+                <span><strong>{relation.profile}</strong>{relation.description && <span dir="auto">{relation.description}</span>}</span>
+                <small>{t(`agentSwitcher.status.${status}`)} ›</small>
+              </button>
+            );
+          })}
+        </section>
+      )}
+      {files.length > 0 && (
+        <section className="execution-files-section">
+          <h4>{t("execution.files")} <span>{files.length}</span></h4>
+          {files.map(({ filePath, added, removed }) => {
+            const label = getRelativeFilePath(filePath, session.cwd);
+            return (
+              <button key={filePath} type="button" disabled={!onOpenDiff} onClick={() => onOpenDiff?.(filePath)}>
+                {getFileIcon(getFileName(filePath), 15)}
+                <span className="execution-file-path" dir="auto" title={label}>{label}</span>
+                {added != null && <b>+{added}</b>}
+                {removed != null && <b className="removed">−{removed}</b>}
+              </button>
+            );
+          })}
+          <small>{t("execution.lineHint")}</small>
+          {onOpenDiff && <button className="native-button" type="button" onClick={() => onOpenDiff(files[0].filePath)}>{t("review.start")}</button>}
         </section>
       )}
       <section>
@@ -87,22 +133,6 @@ export const ExecutionOverview = memo(function ExecutionOverview({
           </li>
         ))}</ol>
       </section>
-      {children.length > 0 && (
-        <section>
-          <h4>{t("execution.children")} <span>{children.length}</span></h4>
-          {children.map(child => {
-            const relation = child.relation;
-            if (relation?.kind !== "subagent") return null;
-            const status = runningIds.has(child.id) ? "running" : relation.status;
-            return (
-              <button key={child.id} type="button" className="execution-child" data-state={status} onClick={() => onSelect(child)}>
-                <span><strong>{relation.profile}</strong>{relation.description && <span dir="auto">{relation.description}</span>}</span>
-                <small>{t(`agentSwitcher.status.${status}`)} ›</small>
-              </button>
-            );
-          })}
-        </section>
-      )}
     </section>
   );
 });

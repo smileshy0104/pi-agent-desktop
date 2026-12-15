@@ -20,7 +20,7 @@ test("the last turn alone owns cost, time, results and distinct paths", () => {
     result("1"), result("2"), result("3", true), result("5"), final,
   ]);
   assert.deepEqual(summary, { id: "10", reason: "stop", paths: ["/work/a.ts"], elapsed: 3200,
-    cost: 0.25, executed: 4, failed: 1, missing: 2 });
+    cost: 0.25, executed: 4, failed: 1, missing: 2, reports: [] });
 });
 
 test("no card for streaming, unpersisted, partial or tool-free replies; no guessed timings or prices", () => {
@@ -36,6 +36,17 @@ test("no card for streaming, unpersisted, partial or tool-free replies; no guess
     assert.equal(summary.cost, null);
   }
   assert.equal(summarize([...turn.slice(0,-1), { ...final, usage: { cost: { total: 0 } } }]).cost, null);
+});
+
+test("test reports require a matched runner and coherent final counts, not command success or prose", () => {
+  const bash = (id, command) => ({ ...call(id, "", "bash"), input: { command } });
+  const footer = '# tests 4\n# suites 0\n# pass 2\n# fail 1\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 42.5';
+  const output = (id, text = footer) => ({ ...result(id, true), toolName: 'bash', content: [{ type: 'text', text }] });
+  const { reports } = summarize([user, assistant(bash('a', 'npm test'), bash('b', 'echo test'),
+    bash('c', 'node --test'), bash('d', 'npm test && echo ok'), bash('e', 'npm test')),
+    output('a', footer + '\n\nCommand exited with code 1'), output('b'), output('c', footer.replace('tests 4', 'tests 40')),
+    output('d'), result('e'), final]);
+  assert.deepEqual(reports, [{ id:'a', total:4, passed:2, failed:1, skipped:1, cancelled:0, error:true }]);
 });
 
 test("review wraps in first-write order and skips checked files and the current file", () => {

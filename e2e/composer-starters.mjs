@@ -14,7 +14,7 @@ const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), loader: "jsx", contents: `
     import { createRoot } from 'react-dom/client';
     import { I18nProvider } from './hooks/useI18n';
-    import { NewSessionWelcome } from './components/NewSessionWelcome';
+    import { NewSessionWelcome, RecentSessions } from './components/NewSessionWelcome';
     import { ChatInput } from './components/ChatInput';
     import { THEME_INIT_SCRIPT } from './lib/theme';
     window.eval(THEME_INIT_SCRIPT);
@@ -30,6 +30,9 @@ const { outputFiles } = await build({
           onSend={text => window.sent.push(text)} onAbort={()=>{}} onToolPresetChange={chat?undefined:()=>{}}
           onThinkingLevelChange={()=>{}} thinkingLevel="medium" onModelChange={()=>{}}
           model={{provider:'test',modelId:'model'}} modelList={[{provider:'test',id:'model',name:'Example model'}]} />
+        {mode==='project' && <RecentSessions items={['running','waiting','idle'].map((state,i)=>({
+          id:String(i),state,title:['登录模块重构','订单接口迁移','项目架构分析'][i],modified:new Date(Date.now()-86400000).toISOString(),
+        }))} onOpen={id=>window.resumed=id} />}
       </I18nProvider>);
     };
     window.show('project');` },
@@ -57,6 +60,12 @@ try {
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth), true);
     await page.mouse.move(0,0);
     await page.screenshot({path:`${out}/${theme}-${width}.png`,animations:'disabled'});
+    const recent=page.locator('.new-session-recent');
+    assert.equal(await recent.locator('button').count(),3);
+    assert.ok((await recent.boundingBox()).y>(await starters.first().boundingBox()).y);
+    await recent.locator('button[data-state=waiting]').click();
+    assert.equal(await page.evaluate(()=>window.resumed),'1');
+    assert.deepEqual(await page.evaluate(()=>window.sent),[]);
     const startY = (await editor.boundingBox()).y;
     await editor.fill('a');
     assert.ok(Math.abs((await editor.boundingBox()).y - startY) < 1, 'first keystroke keeps the card in place');
@@ -96,6 +105,7 @@ try {
     if(width<640){
       await page.evaluate(()=>document.documentElement.setAttribute('data-keyboard-open','true'));
       assert.equal(await page.locator('.welcome-wave').isVisible(),false);
+      assert.equal(await recent.isVisible(),false);
       assert.equal(await page.locator('.composer-starter-slot').isVisible(),false);
     }
     assert.deepEqual(errors,[]);

@@ -215,9 +215,15 @@ Pinned and archived sessions and chats, pinned projects and archived projects ar
 
 `SettingsSearch` lives in the desktop caption row or the phone's home list, outside the roving section navigation. Search indexes translated labels and aliases, never form values or credentials. Selecting a result reuses section activation and phone history; match the destination only inside the visible section host after React commits, and focus the row rather than activating a control. `AppCombobox.onPickOption` accepts prefiltered navigation results; omitting it keeps the free-text behavior of worktree completion. `E2E_BROWSER_CHANNEL=chrome node e2e/settings-controls.mjs` checks navigation without calling live services.
 
+## Recent work (#331)
+
+The fresh main composer shows up to three recent session roots below the starters. `SessionSidebar` derives them from its catalogue, the synced archive and the existing running/waiting sets, independently of sidebar search or folds. `recent-work.ts` uses the current project root (including worktrees) or the server's chat identity. Never list scheduled, nested, transient, archived or pending rows. Idle rows show time, not inferred completion. Reuse `handleOpenSession`, never start a prompt.
+
 ## Execution overview (#331)
 
 More → Execution overview opens a transient project viewer tab. Never persist it as a file. The portal target must stay empty in AppShell: removing fallback text there can clear the portal's first render. ChatWindow supplies the selected session's existing stream, turn anchors and dialogs, not a second SSE connection. The timer measures local observation only. The latest loaded turn counts results and live top-level calls once per ID; a call with no result or live event is not counted. Only successful `update_plan` calls with a structured `plan` list produce a checklist; the client neither installs a tool nor infers progress from prose. Child rows show direct subagents for the session, not side chats or only those from this turn.
+
+Plan segments reflect individual reported steps. File rows use the same successful tool results as the summary; line counts are cumulative tool edits, not net Git changes. A whole-file write counts its content. Opening a file reuses the existing Diff viewer and, for settled turns, the summary's review state.
 
 Run `E2E_BROWSER_CHANNEL=chrome node e2e/execution-overview.mjs` against the running dev server; the browser intercepts API requests and uses synthetic sessions.
 
@@ -226,6 +232,8 @@ Run `E2E_BROWSER_CHANNEL=chrome node e2e/execution-overview.mjs` against the run
 The workspace pages (`TasksView`, `ScheduledView` and `ArtifactsView`) keep list state separate from runtime state: task and schedule filters only narrow rendered rows, run history refreshes supersede pagination responses, and artifact search/filter reloads never change preview sandbox rules. Tasks expose waiting/running/recent status with stopped and failed outcomes, Scheduled exposes task and loaded-run filters with retryable history, and Artifacts keeps selected previews visible with an outside-results notice and a reset action. `e2e/workspace-pages.mjs` covers 1280px (light, zh-CN), 390px (dark, en) and 320px (dark, zh-TW).
 
 `ChatWindow` renders `tasks/TurnSummary` only for the last fully loaded project turn with tool activity and a persisted terminal assistant entry. Count confirmed results separately from proposals, sum only recorded assistant model costs (unknown for missing or zero pricing), and measure only from a stored user timestamp to the last request time plus its recorded duration. Stop, errors and truncation are not a successful completion. `extractTurnWrittenFiles` receives only this turn's calls and final results. Its paths identify review targets, not the provenance of every line in the live workspace diff. Explicit review opens the existing viewer with `modeHint: "diff"`; its normal source fallback and file authorization still apply. Manual checks belong to the mounted session and final entry only, not a persisted approval of any version of the file.
+
+The test metric shows the latest recognized Node TAP report, never the number of successful tools. A report requires a matched bash call to `node --test` or `npm test` and a complete, consistent terminal footer. Keep attempts separate; no recognized report does not mean tests were skipped. Do not display command arguments or raw logs in the summary.
 
 ## Topbar, chat column, and right panel — who contains whom
 Upstream segment D (0e36743) restructured `AppShell.tsx`'s main region in ways this fork's layout cannot survive; all three are pinned by `components/AppShell.right-panel-row.test.mjs`:
