@@ -190,6 +190,10 @@ Pinned and archived sessions and chats, pinned projects and archived projects ar
 - Migration (`lib/session-ui-legacy.ts`): the sidebar reads an older build's keys (`pi-web:pinned-sessions`, `pinned-chats`, `archived-sessions`, `archived-chats`, `pinned-projects`, `archived-projects`) at mount and shows them merged with the server state, so nothing flashes. Once the hook is `synced` it sends them (pins first, then archives, so a row that was both stays archived) and removes the keys only when every write landed; a failure leaves them for the next launch. Another origin's leftover keys migrate again when that origin is used, which can bring back a pin removed elsewhere; losing pins was the worse failure.
 - Other windows: the `/api/agent/running/events` frames carry `sessionUiStateRevision` for `noteRevision()`, and a window refetches when it becomes visible.
 
+## Local settings filters (#331)
+- `ConfigListFilter` narrows Skills, Plugins, Sub-agents and MCP rows by explicit names only, never paths, URLs, commands, prompt contents or credentials. Plugin discovery and skill installation searches are separate. Selection, profile precedence, MCP notices, totals and detail edits use the unfiltered data.
+- While a query is active, group headings show match counts instead of switches and plugin Update all waits for a clear filter. Individual controls retain all existing trust and busy checks. Escape clears a nonempty filter outside IME composition. See `e2e/settings-controls.mjs`.
+
 ## Plugins and skills
 - `/api/plugins` uses pi's `SettingsManager` + `DefaultPackageManager` for global/project package install, remove, update, enable, and disable. Disabling writes empty `extensions/skills/prompts/themes` arrays for that package entry.
 - `/api/skills` uses `DefaultResourceLoader` so settings paths, package skills, and project `.agents/skills` are listed the same way the runtime sees them.

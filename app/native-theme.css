@@ -10183,11 +10183,13 @@ html.native-desktop :is(
   font-size: var(--fs-caption);
   line-height: 1.4;
 }
-/* Model settings: filter the existing list, not a second picker. */
+/* Settings: filter the existing list, not a second picker. */
+.config-list-filter,
 .models-service-filter {
   flex: none;
   padding: var(--choice-inset) var(--choice-inset) 0;
 }
+.config-list-filter-field,
 .models-service-filter input {
   box-sizing: border-box;
   width: 100%;
@@ -10200,8 +10202,69 @@ html.native-desktop :is(
   color: var(--text);
   font-size: var(--fs-small);
 }
+.config-list-filter-field {
+  display: flex;
+  align-items: center;
+  padding-right: 0;
+  color: var(--text-muted);
+}
+.config-list-filter-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 7px;
+  height: var(--control-h-lg);
+  color: var(--text);
+  font: inherit;
+  background: none;
+  border: 0;
+  outline: none;
+  appearance: none;
+}
+.config-list-filter-field input::-webkit-search-cancel-button { display: none; }
+.config-list-filter-field button {
+  flex: none;
+  width: var(--control-h-lg);
+  height: var(--control-h-lg);
+  font-size: 18px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  border-radius: var(--radius-md);
+}
+.config-list-filter-field button:hover { background: var(--bg-hover); color: var(--text); }
+.config-list-filter-field input::placeholder,
 .models-service-filter input::placeholder { color: var(--text-dim); }
+.config-list-filter-field:focus-within,
 .models-service-filter input:focus { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.config-filter-status {
+  padding: 8px 8px 0;
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.config-list-filter + .config-sidebar-list .config-sidebar-message.is-error {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.config-row-badge, .config-sidebar-item .agents-overridden-label, .config-sidebar-item .mcp-sidebar-badge {
+  flex: none;
+  max-width: 45%;
+  padding: 2px 5px;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-micro);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+.config-sidebar-item .mcp-sidebar-badge.is-warning { color: var(--warning); }
+.config-row-badge.is-error, .config-sidebar-item .mcp-sidebar-badge.is-error { color: var(--danger); }
+.config-list-filter + .config-sidebar-list .config-sidebar-group-label,
 .models-service-filter + .config-sidebar-list .config-sidebar-group-label {
   font-size: var(--fs-caption);
   color: var(--text-muted);
@@ -10272,7 +10335,8 @@ html.native-desktop :is(
 .model-advanced-toggle strong { font-size: var(--fs-body); font-weight: var(--fw-semibold); }
 .model-advanced-toggle small { display: block; margin-top: 2px; color: var(--text-muted); font-size: var(--fs-caption); }
 @media (pointer: coarse) {
-  .models-service-filter input { min-height: 44px; font-size: 16px; }
+  .config-list-filter-field input, .models-service-filter input { min-height: 44px; font-size: 16px; }
+  .config-list-filter-field button { width: 44px; height: 44px; }
 }
 
 .models-spec-hint[data-source="override"] { color: var(--accent); }

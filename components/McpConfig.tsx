@@ -1,6 +1,7 @@
 "use client";
 
 import { AppSelect } from "./AppSelect";
+import { ConfigListFilter, useConfigListFilter } from "./ConfigListFilter";
 
 import { useCallback, useEffect, useId, useRef, useState, type Ref } from "react";
 import type { McpExposure } from "@earendil-works/pi-coding-agent";
@@ -846,7 +847,7 @@ export function McpConfigView({
   addDraft = EMPTY_MCP_ADD_DRAFT,
   addFailure = null,
   added = null,
-  onAddOpen = () => {},
+  onAddOpen: openAddPane = () => {},
   onAddDraftChange = () => {},
   onAddSubmit = () => {},
   onSelect,
@@ -925,6 +926,12 @@ export function McpConfigView({
   const groups = data ? mcpServerGroups(data, Boolean(cwd)) : [];
   const context = data ? mcpRowContext(data) : undefined;
   const servers = groups.flatMap((group) => group.servers);
+  const filter = useConfigListFilter();
+  const onAddOpen = () => { filter.clear(); openAddPane(); };
+  const matchingGroups = filter.active ? groups.map(group => ({
+    ...group,
+    servers: group.servers.filter(server => filter.matches(revealHiddenCharacters(server.name))),
+  })).filter(group => group.servers.length > 0) : groups;
   const selectedServer = servers.find((server) => mcpServerKey(server) === selected);
   const addedServer = added ? servers.find((server) => mcpServerKey(server) === added.key) : undefined;
   const unavailable = data ? mcpUnavailableNotice(data.mcp) : undefined;
@@ -1058,6 +1065,9 @@ export function McpConfigView({
 
       <ConfigSplitView>
         <ConfigSidebar>
+          {data && <ConfigListFilter {...filter.input} label={t("configFilter.mcp")}
+            empty={filter.active && !matchingGroups.length}
+            bulkPaused={filter.active && matchingGroups.length > 0} />}
           <ConfigSidebarList>
             {load.state === "loading" ? (
               <div className="config-sidebar-message">{t("i18n.loading")}</div>
@@ -1076,12 +1086,13 @@ export function McpConfigView({
                     onSelect={onSelect}
                   />
                 </div>
-                {groups.map((group) => {
+                {matchingGroups.map((group) => {
                   const block = writeBlock(group.scope);
                   return (
                     <McpServerGroupList
                       key={group.scope}
                       group={group}
+                      filtering={filter.active}
                       context={context}
                       selected={adding ? null : selected}
                       selectedRowRef={selectedRowRef}
@@ -1107,6 +1118,9 @@ export function McpConfigView({
 
         <ConfigDetail>
           <ConfigDetailStack className="is-fill">
+            {!adding && selectedServer && filter.active && !matchingGroups.some(group => group.servers.includes(selectedServer)) && (
+              <ConfigNotice>{t("configFilter.outside")}</ConfigNotice>
+            )}
             {!data || !context || !autoEnable || !emptyKey ? null : adding ? (
               <McpAddServer
                 data={data}
@@ -1304,6 +1318,7 @@ function groupStatusText(status: McpGroupStatus, t: Translate): { note?: string;
 
 function McpServerGroupList({
   group,
+  filtering,
   context,
   selected,
   selectedRowRef,
@@ -1316,6 +1331,7 @@ function McpServerGroupList({
   onGroupSwitch,
 }: {
   group: McpServerGroup;
+  filtering: boolean;
   context: McpRowContext;
   selected: string | null;
   /** Set to the selected row's button, when it is in this group. */
@@ -1345,6 +1361,7 @@ function McpServerGroupList({
             enabled={enabled}
             total={total}
             checked={checked}
+            filtering={filtering}
             disabled={controlsBusy || block !== undefined}
             loading={busy === `group:${group.scope}`}
             describedBy={block ? blockNoticeId : undefined}

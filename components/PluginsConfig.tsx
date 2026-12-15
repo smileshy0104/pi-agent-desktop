@@ -31,6 +31,7 @@ import {
   ConfigFooter,
   ConfigFooterStatus,
   ConfigListAction,
+  ConfigNotice,
   ConfigPanelShell,
   ConfigSaveTarget,
   ConfigScopeTag,
@@ -40,6 +41,7 @@ import {
   ConfigSidebarGroupSwitch,
   ConfigSidebarItem,
   ConfigSidebarList,
+  ConfigSidebarLoadError,
   ConfigSidebarText,
   ConfigSectionTitle,
   ConfigSplitView,
@@ -49,6 +51,7 @@ import {
 } from "./SettingsUi";
 import { itemsToSwitch, projectTrustReloadKey } from "./settings-ui-helpers";
 import { PluginDiscovery } from "./PluginDiscovery";
+import { ConfigListFilter, useConfigListFilter } from "./ConfigListFilter";
 
 type PluginScope = PluginPackageInfo["scope"];
 type PluginAction = "install" | "remove" | "update" | "disable" | "enable";
@@ -613,11 +616,14 @@ export function PluginsConfig({
   const selectedExtension = standaloneExtensions.find((extension) => extensionKey(extension) === selected) ?? null;
   const projectResourcesLoaded = data?.projectResourcesLoaded ?? true;
 
-  const groupedPackages = useMemo(() => {
-    return (["project", "global"] as PluginScope[])
-      .map((scope) => ({ scope, packages: packages.filter((pkg) => pkg.scope === scope) }))
-      .filter((group) => group.packages.length > 0);
-  }, [packages]);
+  const filter = useConfigListFilter();
+  const matchingExtensions = standaloneExtensions.filter(extension => filter.matches(extension.name));
+  // A source may be a local path or a URL with credentials. Only accept plain npm names.
+  const matchingPackages = packages.filter(pkg => filter.matches(pkg.packageName,
+    /^npm:((?:@[\w.-]+\/)?[\w.-]+)(?:@[\w.-]+)?$/.exec(pkg.source)?.[1]));
+  const groupedPackages = (["project", "global"] as const)
+    .map(scope => ({ scope, packages: matchingPackages.filter(pkg => pkg.scope === scope) }))
+    .filter(group => group.packages.length > 0);
 
   // Only the latest load may write state: switching projects while a slower
   // request for the previous folder is in flight must not show its plugins.
@@ -940,6 +946,10 @@ export function PluginsConfig({
 
         <ConfigSplitView>
           <ConfigSidebar>
+            <ConfigListFilter {...filter.input} label={t("configFilter.plugins")}
+              empty={filter.active && !loading && !error && packages.length + standaloneExtensions.length > 0
+                && !matchingPackages.length && !matchingExtensions.length}
+              bulkPaused={filter.active && (matchingPackages.length > 0 || availableUpdateCount > 0)} />
             <ConfigSidebarList>
               <ConfigSidebarItem className="plugin-marketplace-entry" active={discovering} onClick={() => { setDiscovering(true); setAddMode(false); }}>
                 <svg className="plugin-marketplace-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -953,19 +963,17 @@ export function PluginsConfig({
                   {t("i18n.loading")}
                 </div>
               ) : error ? (
-                <div className="config-sidebar-message is-error">
-                  {error}
-                </div>
+                <ConfigSidebarLoadError error={error} retryLabel={t("common.retry")} disabled={footerBusy} onRetry={() => void loadPlugins()} />
               ) : packages.length === 0 && standaloneExtensions.length === 0 ? (
                 <div className="config-sidebar-message is-empty">
                   {t("i18n.noPlugins")}
                 </div>
               ) : (
                 <>
-                  {standaloneExtensions.length > 0 && (
+                  {matchingExtensions.length > 0 && (
                     <div className="config-sidebar-group">
                       <ConfigSidebarGroupLabel>{t("i18n.extensions")}</ConfigSidebarGroupLabel>
-                      {standaloneExtensions.map((extension) => {
+                      {matchingExtensions.map((extension) => {
                         const key = extensionKey(extension);
                         return (
                           <ConfigSidebarItem
@@ -984,6 +992,7 @@ export function PluginsConfig({
                             <ConfigSidebarText className={`is-grow${extension.enabled ? "" : " is-muted"}`}>
                               {extension.name}
                             </ConfigSidebarText>
+                            {!extension.enabled && <span className="config-row-badge">{t("i18n.disabled")}</span>}
                           </ConfigSidebarItem>
                         );
                       })}
@@ -997,6 +1006,7 @@ export function PluginsConfig({
                         <ConfigSidebarGroupLabel
                           aside={
                             <ConfigSidebarGroupSwitch
+                              filtering={filter.active}
                               enabled={enabledCount}
                               total={group.packages.length}
                               disabled={footerBusy}
@@ -1031,6 +1041,11 @@ export function PluginsConfig({
                               <ConfigSidebarText className={`is-grow${pkg.disabled ? " is-muted" : ""}`}>
                                 {pkg.source}
                               </ConfigSidebarText>
+                              {(pkg.status === "missing" || pkg.disabled) && (
+                                <span className={`config-row-badge${pkg.status === "missing" ? " is-error" : ""}`}>
+                                  {pkg.status === "missing" ? statusLabel(pkg.status, t) : t("i18n.disabled")}
+                                </span>
+                              )}
                               {updateStatuses[packageKey(pkg)]?.state === "update-available" && (
                                 <span title={t("i18n.updateAvailable")} className="skill-update-indicator">
                                   ↑
@@ -1048,6 +1063,7 @@ export function PluginsConfig({
             <ConfigListAction
                 active={addMode}
                 onClick={() => {
+                  filter.clear();
                   setAddMode(true);
                   setDiscovering(false);
                   setActionError(null);
@@ -1060,6 +1076,10 @@ export function PluginsConfig({
 
           <ConfigDetail>
             <ConfigDetailStack className="is-fill">
+              {!discovering && !addMode && filter.active && (
+                (selectedPackage && !matchingPackages.includes(selectedPackage)) ||
+                (selectedExtension && !matchingExtensions.includes(selectedExtension))
+              ) && <ConfigNotice>{t("configFilter.outside")}</ConfigNotice>}
               {/* Keep the catalog mounted to retain search and pagination when
                   inspecting installed packages. `hidden` also removes its controls
                   from focus navigation and the phone's detail-title reporting. */}
@@ -1130,7 +1150,7 @@ export function PluginsConfig({
             <ConfigButton
               variant={availableUpdateCount > 0 ? "primary" : "secondary"}
               onClick={() => void (availableUpdateCount > 0 ? updateAllPluginsAction() : checkForUpdates())}
-              disabled={footerBusy}
+              disabled={footerBusy || (filter.active && availableUpdateCount > 0)}
               title={availableUpdateCount > 0 ? t("i18n.updateAllPluginsHint") : undefined}
             >
               {updatingAll

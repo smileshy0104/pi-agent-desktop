@@ -161,6 +161,7 @@ export function ConfigSidebarGroupSwitch({
   enabled,
   total,
   checked,
+  filtering,
   label,
   disabled = false,
   loading = false,
@@ -169,6 +170,8 @@ export function ConfigSidebarGroupSwitch({
 }: {
   enabled: number;
   total: number;
+  /** During filtering total counts matches, not the full set a group action would change. */
+  filtering?: boolean;
   /** Whether the switch reads on; every row on (`enabled === total`) when absent. */
   checked?: boolean;
   label: string;
@@ -178,6 +181,7 @@ export function ConfigSidebarGroupSwitch({
   describedBy?: string;
   onChange: (enabled: boolean) => void;
 }) {
+  if (filtering) return <span className="config-sidebar-group-count">{total}</span>;
   return (
     <span className="config-sidebar-group-switch">
       <span className="config-sidebar-group-count">{enabled}/{total}</span>
@@ -190,6 +194,20 @@ export function ConfigSidebarGroupSwitch({
         onChange={onChange}
       />
     </span>
+  );
+}
+
+export function ConfigSidebarLoadError({ error, retryLabel, onRetry, disabled }: {
+  error: string;
+  retryLabel: string;
+  onRetry: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="config-sidebar-message is-error" role="alert">
+      {error}
+      <ConfigButton size="small" onClick={onRetry} disabled={disabled}>{retryLabel}</ConfigButton>
+    </div>
   );
 }
 

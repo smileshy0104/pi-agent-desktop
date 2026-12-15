@@ -206,6 +206,82 @@ try {
     assert.deepEqual(errors, []);
     await page.close();
   }
+  // Local filters must not query the catalog, select a different detail, or offer
+  // whole-group writes on a subset. Use private-field sentinels as negative matches.
+  for (const [width,theme,locale] of [[1280,'light','zh-CN'],[390,'dark','en'],[320,'dark','zh-TW']]) {
+    const page = await browser.newPage({viewport:{width,height:860},colorScheme:theme,hasTouch:width<640});
+    page.setDefaultTimeout(6000);
+    const errors = [], writes = [];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.addInitScript(locale=>localStorage.setItem('pi-locale',locale),locale);
+    const installed = {...data['/api/plugins'],packages:['npm:@demo/reader@1.2.0','/private/local-only'].map(source=>({
+      source,scope:'global',status:'missing',disabled:false,filtered:false,counts,resources:[],canCheckForUpdates:false,
+    }))};
+    const local = {...data['/api/skills'],skills:data['/api/skills'].skills.map(s=>({...s,disableModelInvocation:s.name==='Design'}))};
+    const writable = {...profiles[0],name:'helper',displayName:'Helper',scope:'project',filePath:'D:/fixture/helper.md'};
+    let catalogRequests = 0, skillRequests = 0;
+    await page.route('**/*',route=>{
+      const req=route.request(),path=new URL(req.url()).pathname;
+      if(!req.url().startsWith(base))return route.abort();
+      if(path==='/api/plugins/search')catalogRequests++;
+      if(path==='/api/skills' && ++skillRequests===1)return route.fulfill({status:503,json:{error:'Fixture unavailable'}});
+      if(path==='/api/skills')return route.fulfill({json:local});
+      if(path==='/api/plugins')return route.fulfill({json:installed});
+      if(path==='/api/subagents/profiles')return route.fulfill({json:{profiles:[writable,...profiles]}});
+      if(path==='/api/skills/content')return route.fulfill({json:{content:'Review changes.'}});
+      return route.continue();
+    });
+    page.on('request',req=>{if(req.method()!=='GET' && ['/api/skills','/api/plugins','/api/mcp','/api/subagents/profiles'].includes(new URL(req.url()).pathname))writes.push(req.method());});
+    for(const [section,term,negative] of [['skills','DESIGN','fixture'],['plugins','reader','local-only'],['agents','general-purpose','Help with'],['mcp','issues','example.invalid']]) {
+      await page.goto(base+'/?section='+section);
+      const sidebar=page.locator('.config-sidebar'), input=sidebar.locator('.config-list-filter input');
+      const rows=sidebar.locator('.config-sidebar-item'), switches=sidebar.locator('.config-sidebar-group-switch');
+      if(section==='skills')await sidebar.locator('.config-sidebar-message.is-error button').click();
+      await rows.nth(2).waitFor();
+      if(section!=='agents')await switches.first().waitFor();
+      if(section==='agents' && width===1280)await page.locator('.agents-system-prompt').fill('Unsaved draft');
+      await input.fill(negative);
+      await sidebar.locator('.config-filter-status').waitFor();
+      assert.equal(await sidebar.locator('.config-sidebar-group-count').count(),0,section);
+      await input.fill(' '+term+' ');
+      await sidebar.locator('.config-sidebar-group-count').waitFor();
+      assert.deepEqual(await sidebar.locator('.config-sidebar-group-count').allTextContents(),['1']);
+      assert.equal(await switches.count(),0,section+' cannot change a filtered group');
+      const outside=page.locator('.config-detail .config-detail-stack.is-fill > .config-notice');
+      if(width===1280 && (section==='skills'||section==='agents'))await outside.waitFor();
+      if(section==='plugins')await sidebar.locator('.plugin-marketplace-entry').waitFor();
+      if(section==='skills'||section==='plugins')await sidebar.locator('.config-row-badge').waitFor();
+      await input.dispatchEvent('keydown',{key:'Escape',isComposing:true});
+      assert.equal(await input.inputValue(),' '+term+' ');
+      assert.ok(await sidebar.evaluate(el=>el.scrollWidth<=el.clientWidth),section+' sidebar fits');
+      await page.screenshot({path:`${out}/filter-${section}-${width}.png`,animations:'disabled'});
+      if(section==='agents' && width===1280){
+        const prompt=page.locator('.agents-system-prompt');
+        assert.equal(await prompt.inputValue(),'Unsaved draft');
+        await input.fill('helper');
+        await rows.last().click();
+        assert.equal(await prompt.inputValue(),'Unsaved draft');
+        await input.fill(' '+term+' ');
+      }
+      await rows.last().click();
+      assert.equal(await outside.count(),0);
+      if(width<640){
+        await page.locator('.config-split-view[data-pane="detail"]').waitFor();
+        await page.locator('.settings-phone-back').click();
+        await input.waitFor();
+      }
+      assert.equal(await input.inputValue(),' '+term+' ');
+      await input.press('Escape');
+      assert.equal(await input.inputValue(),'');
+      if(section!=='agents')await switches.first().waitFor();
+      await input.fill(section==='plugins'?'Second extension':'zzz');
+      if(section==='plugins')assert.equal(await rows.count(),2,'market and matching extension');
+      await sidebar.locator('.config-list-filter button').click();
+      assert.ok(await input.evaluate(el=>document.activeElement===el));
+    }
+    assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);assert.ok(catalogRequests<=1);
+    await page.close();
+  }
   // Exercise the real model editor with local responses only. A filtered model must
   // still point at its original draft slot, and an old probe must not certify an edit.
   for (const [width, theme] of [[1280, 'light'], [390, 'dark'], [320, 'light']]) {
