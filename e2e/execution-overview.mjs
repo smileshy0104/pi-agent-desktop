@@ -22,8 +22,9 @@ const messages = [{role:'user',content:'分析登录流程并验证变更。'},
   {role:'assistant',model:'fixture',provider:'test',content:[{type:'toolCall',toolCallId:'w',toolName:'edit',input:{path:'auth.ts',oldText:'false',newText:'true'}}]},
   {role:'toolResult',toolName:'edit',toolCallId:'w',content:[{type:'text',text:'OK'}]}];
 const usage = { input: 100, output: 50, cacheRead: 0, cacheWrite: 0, cost: { total: 0.02 } };
+const startedAt = Date.now()-10000;
 const reviewHistory = [
-  { role: 'user', content: '更新登录模块和测试。', timestamp: 1000 },
+  { role: 'user', content: '更新登录模块和测试。', timestamp: startedAt },
   { role: 'assistant', model: 'fixture', provider: 'test', usage, content: ['auth.ts', 'auth.test.ts'].map(path =>
     ({ type: 'toolCall', toolName: 'write', toolCallId: path, input: { path, content: 'export const ok = true;' } })) },
   ...['auth.ts', 'auth.test.ts'].map(path => ({ role: 'toolResult', toolName: 'write', toolCallId: path, content: [{ type: 'text', text: 'OK' }] })),
@@ -31,13 +32,20 @@ const reviewHistory = [
     { type:'toolCall', toolName:'bash', toolCallId:'verify', input:{command:'node --test'} },
   ] },
   { role:'toolResult',toolName:'bash',toolCallId:'verify',content:[{type:'text',text:'# tests 24\n# suites 2\n# pass 23\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 504.1'}] },
-  { role: 'assistant', model: 'fixture', provider: 'test', usage, timestamp: 8000, durationMs: 1000, stopReason: 'stop',
+  { role: 'assistant', model: 'fixture', provider: 'test', usage, timestamp: startedAt+7000, durationMs: 1000, stopReason: 'stop',
     content: [{ type: 'text', text: '已更新登录模块和测试文件。' }] },
 ];
 const browser = await chromium.launch({channel:process.env.E2E_BROWSER_CHANNEL});
 try {
-  for (const [width,theme] of [[1360,'light'],[390,'dark']]) {
-    const page = await browser.newPage({viewport:{width,height:820},locale:'zh-CN',colorScheme:theme});
+  const visual = process.env.E2E_WORKSPACE_VISUAL === '1';
+  const cases = visual ? [1280,390].flatMap(width=>['light','dark'].map(theme=>[width,theme])) : [[1360,'light'],[390,'dark']];
+  for (const [width,theme] of cases) {
+    const page = await browser.newPage({viewport:{width,height:visual?900:820},locale:'zh-CN',colorScheme:theme});
+    const capture = async scene => {
+      if (!visual) return;
+      await page.mouse.move(0,0);
+      await page.screenshot({path:`${out}/${scene}-${width}-${theme}.png`,animations:'disabled'});
+    };
     page.setDefaultTimeout(10000);
     const errors=[];
     page.on('pageerror', e=>errors.push(e.message));
@@ -48,6 +56,14 @@ try {
         close(){this.readyState=2;}
         constructor(url){
           super();
+          if (url.startsWith('/api/terminal/')) {
+            queueMicrotask(()=>{
+              this.onopen?.();
+              this.onmessage?.(new MessageEvent('message',{data:JSON.stringify({type:'output',offset:100,
+                data:'orbit-web % git status --short\r\n M auth.ts\r\n M auth.test.ts\r\norbit-web % '})}));
+            });
+            return;
+          }
           if (!url.includes('/agent/root/events')) return;
           window.emitAgent = event => this.onmessage?.(new MessageEvent('message',{data:JSON.stringify(event)}));
           queueMicrotask(()=>window.emitAgent({type:'connected',sessionId:'root',running:false}));
@@ -119,9 +135,16 @@ try {
       await separator.press('Enter');
       await page.waitForFunction(()=>Math.abs(document.getElementById('file-panel').offsetWidth-360)<=1);
     }
+    if (width>640) await capture(2);
     await page.screenshot({path:`${out}/workspace-${theme}.png`,animations:'disabled'});
     assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await panel.screenshot({path:`${out}/${theme}-${width}.png`,animations:'disabled'});
+    if (visual && width<=640) {
+      await page.locator('.right-panel-close-button').click();
+      await capture(2);
+      await more.click();
+      await menu.getByRole('menuitem',{name:/执行概览/}).click();
+    }
     await panel.locator('.execution-child').click();
     await panel.waitFor({state:'detached'});
     await page.getByText('另一条会话',{exact:true}).first().waitFor();
@@ -159,6 +182,12 @@ try {
     assert.equal(await answer.locator('.message-assistant-model .message-meta').count(),1);
     assert.equal(await answer.locator('.message-assistant-footer .message-meta').count(),0);
     assert.ok(await page.locator('.app-topbar').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    if (visual && width>640) {
+      await shortcut.click();
+      await panel.locator('.execution-files-section').waitFor();
+    }
+    await capture(3);
+    if (visual && width>640) await shortcut.click();
     await page.screenshot({path:`${out}/conversation-${theme}.png`,animations:'disabled'});
     await summary.screenshot({path:`${out}/summary-${theme}.png`});
     if(width>640){
@@ -174,6 +203,7 @@ try {
       await page.screenshot({path:`${out}/split-review-${theme}.png`,animations:'disabled'});
       await checkAnswerEdges();
     }
+    await capture(4);
     await bar.getByText('标为已查看').click();
     await bar.getByText('已查看 1 / 2 个文件').waitFor();
     await page.locator('.right-panel-body').screenshot({path:`${out}/review-${theme}.png`,animations:'disabled'});
@@ -187,14 +217,39 @@ try {
     await bar.getByText('标为未查看').click();
     await bar.getByText('已查看 1 / 2 个文件').waitFor();
     assert.ok(await bar.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-    if(width>640){
+    if(visual || width>640){
+      await page.locator('.right-panel-close-button').click();
+      if(width<=640)await page.getByRole('button',{name:'显示侧边栏',exact:true}).click();
       await page.locator('.sidebar-new-row').click();
       const recent=page.locator('.new-session-recent');
       await recent.getByText('项目说明',{exact:true}).waitFor();
       assert.equal(await recent.locator('button').count(),2,'nested agents are not resume targets');
+      await capture(1);
       await page.screenshot({path:`${out}/home-${theme}.png`,animations:'disabled'});
       await recent.getByText('项目说明',{exact:true}).click();
       await page.getByText('另一条会话',{exact:true}).first().waitFor();
+    }
+    await page.goto(base+'/?session=root');
+    await page.waitForFunction(()=>typeof window.emitAgent==='function');
+    await page.evaluate(()=>window.emitAgent({type:'extension_ui_request',id:'approval',method:'confirm',
+      title:'确认更新登录模块',message:'是否将这次修改应用到项目？'}));
+    const dialog=page.getByRole('dialog',{name:'确认更新登录模块'});
+    await dialog.waitFor();
+    assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    if(width<=640) assert.ok(await dialog.locator('button').evaluateAll(buttons=>buttons.every(b=>b.offsetHeight>=44 && b.offsetWidth>=44)));
+    await capture(15);
+    await page.evaluate(()=>window.emitAgent({type:'extension_ui_closed',id:'approval'}));
+    await dialog.waitFor({state:'detached'});
+    if (visual) {
+      if (width>640) await page.locator('.terminal-toggle').click();
+      else {
+        await page.getByRole('button',{name:'显示工作区',exact:true}).first().click();
+        await page.locator('#file-panel').getByRole('button',{name:'新建终端',exact:true}).click();
+      }
+      await page.locator('.terminal-status-dot.is-ready').waitFor();
+      await page.locator('.xterm-screen').waitFor();
+      await page.evaluate(()=>document.fonts.ready);
+      await capture(11);
     }
     assert.deepEqual(errors,[]);
     console.log('PASS',width,theme);

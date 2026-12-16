@@ -24,7 +24,10 @@ const artifacts=['Release notes','Design preview','Roadmap','Usage report'].map(
   cwd:'/projects/studio',sessionId:`s-${i}`,sessionTitle:'Workspace review',updated:iso(-360000),favorite:!i,versionCount:1,activeContent:i===1}));
 const browser=await chromium.launch({channel:process.env.E2E_BROWSER_CHANNEL});
 try {
-  for(const [width,theme,locale] of [[1280,'light','zh-CN'],[390,'dark','en'],[320,'dark','zh-TW']]) {
+  const visual = process.env.E2E_WORKSPACE_VISUAL === '1';
+  const cases = visual ? [1280,390].flatMap(width=>['light','dark'].map(theme=>[width,theme,'zh-CN']))
+    : [[1280,'light','zh-CN'],[390,'dark','en'],[320,'dark','zh-TW']];
+  for(const [width,theme,locale] of cases) {
     const page=await browser.newPage({viewport:{width,height:900},colorScheme:theme,hasTouch:width<640});
     page.setDefaultTimeout(6000);
     const errors=[],writes=[];
@@ -75,7 +78,7 @@ try {
     });
     const shot=async name=>{
       assert.ok(await page.evaluate(()=>[...document.querySelectorAll('.scheduled-view,.artifacts-list-pane,.artifacts-detail-pane')].every(el=>el.scrollWidth<=el.clientWidth+1)),name+' overflow at '+width);
-      await page.screenshot({path:`${out}/${name}-${width}.png`,animations:'disabled'});
+      await page.screenshot({path:`${out}/${name}-${width}${visual?'-'+theme:''}.png`,animations:'disabled'});
     };
     const choose=async (index,shotName)=>{
       await page.locator('.work-list-tools .app-select-trigger').click();
@@ -98,6 +101,10 @@ try {
       const cards=page.locator('.automation-card');
       const first=cards.first();
       await cards.nth(2).waitFor();
+      if (width<=390) {
+        const positions=await first.evaluate(card=>['.scheduled-card-name','.scheduled-unread-count','.scheduled-card-meta'].map(sel=>card.querySelector(sel).getBoundingClientRect().top));
+        assert.ok(positions[1]<positions[2] && Math.abs(positions[0]-positions[1])<6,'unread count stays next to the title');
+      }
       await shot('automation');
       assert.equal(historyRequests,0,'list uses only the latest run per task');
       assert.equal(await cards.nth(2).getByRole('switch').count(),0);
@@ -144,10 +151,20 @@ try {
       const stars=page.locator('.artifacts-card-star');
       await rows.nth(3).waitFor();
       await page.locator('.artifacts-thumb-text').first().waitFor();
+      const thumb=page.locator('.artifacts-thumb-image.is-page').first();
+      await thumb.waitFor();
+      const background=await thumb.evaluate(async img=>{
+        await img.decode();
+        const canvas=document.createElement('canvas');
+        const ctx=canvas.getContext('2d');
+        ctx.drawImage(img,0,0,100,75);
+        return ctx.getImageData(50,60,1,1).data[0];
+      });
+      assert.equal(background<128,theme==='dark','uncoloured HTML thumbnail follows the canvas');
       await shot('gallery');
       assert.equal(await page.locator('iframe').count(),0);
       const columns=await page.locator('.artifacts-list').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
-      assert.ok(width>640 ? columns>1 : columns===1);
+      assert.equal(columns,width>640 ? 3 : 1);
       await stars.nth(1).click();
       await page.locator('.artifacts-card-star[aria-pressed=true]').nth(1).waitFor();
       assert.equal(starred,true);
@@ -178,5 +195,5 @@ try {
       console.error({width,errors});throw error;
     } finally {release();await page.close();}
   }
-  console.log('PASS: task priority, run history retry and stale paging, preview safety and reset; 1280/390/320');
+  console.log('PASS: task priority, run history retry and stale paging, preview safety and reset');
 } finally { await browser.close(); }

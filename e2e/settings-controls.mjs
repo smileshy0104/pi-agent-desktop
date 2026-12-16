@@ -90,7 +90,8 @@ try {
     const page = await browser.newPage({viewport:{width,height:900},colorScheme:theme});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.route('**/*',route=>route.request().url().startsWith(base)?route.continue():route.abort());
-    await page.addInitScript(theme=>{localStorage.setItem('pi-theme',theme);localStorage.setItem('pi-locale','en');},theme);
+    const locale = process.env.E2E_WORKSPACE_VISUAL === '1' ? 'zh-CN' : 'en';
+    await page.addInitScript(({theme,locale})=>{localStorage.setItem('pi-theme',theme);localStorage.setItem('pi-locale',locale);},{theme,locale});
     for(const section of ['general','appearance','agents','models','skills','plugins','mcp']) {
       await page.goto(base+'/?section='+section);
       const host = page.locator('.settings-section-host:not([hidden])');
@@ -158,6 +159,10 @@ try {
         const add = host.locator('.config-list-action-button');
         assert.ok((await add.boundingBox()).y < (await list.boundingBox()).y, `${section}: add precedes rows`);
         assert.ok(await list.locator('.config-resource-summary').count()>0,section);
+        if (width<=640 && process.env.E2E_WORKSPACE_VISUAL==='1') {
+          await page.mouse.move(0,0);
+          await page.screenshot({path:`${out}/${theme}-${width}-${section}-list.png`,animations:'disabled'});
+        }
         const selectedName = await rows.nth(1).locator('.config-sidebar-text').innerText();
         await rows.nth(1).click();
         const detail = host.locator('.config-detail');

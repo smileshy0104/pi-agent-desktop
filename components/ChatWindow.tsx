@@ -2204,6 +2204,7 @@ function ExtensionDialog({
       <div
         ref={dialogRef}
         role="dialog"
+        data-extension-method={request.method}
         aria-label={request.title}
         style={{
           pointerEvents: "auto",
