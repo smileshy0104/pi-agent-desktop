@@ -71,10 +71,18 @@ try {
       };
     });
     let review = false;
+    const followUp = [
+      {role:'user', content:'继续修改登录模块。',timestamp:startedAt+9000},
+      {...reviewHistory[1],content:[reviewHistory[1].content[0]]},
+      reviewHistory[2],
+      {...reviewHistory.at(-1),timestamp:startedAt+9500,content:[{type:'text',text:'已完成第二轮修改。'}]},
+    ];
+    let includeFollowUp = false;
     await page.route('**/api/**', route => {
       const path = new URL(route.request().url()).pathname;
       const info = sessions.find(s=>path === '/api/sessions/'+s.id);
-      const history = info?.id === 'root' ? (review ? reviewHistory : messages) : [{role:'user',content:'另一条会话'}];
+      const rootHistory = includeFollowUp ? [...reviewHistory, ...followUp] : review ? reviewHistory : messages;
+      const history = info?.id === 'root' ? rootHistory : [{role:'user',content:'另一条会话'}];
       if (path.startsWith('/api/files/')) return route.fulfill({json:{content:'export const ok = true;',size:23,truncated:false}});
       if (path === '/api/git/diff') {
         const file = new URL(route.request().url()).searchParams.get('path');
@@ -264,6 +272,43 @@ try {
       await page.evaluate(()=>document.fonts.ready);
       await capture(11);
     }
+    // A new prompt leaves the previous result under its reply, even during streaming.
+    await page.goto(base+'/?session=root');
+    await summary.getByText('$0.05').waitFor();
+    await page.waitForFunction(()=>typeof window.emitAgent==='function');
+    await page.evaluate(message=>{
+      window.emitAgent({type:'agent_start'});
+      window.emitAgent({type:'message_end',message});
+    },followUp[0]);
+    await page.getByText('继续修改登录模块。',{exact:true}).first().waitFor();
+    await summary.getByText('23 / 24').waitFor();
+    assert.equal(await summary.count(),1);
+    includeFollowUp = true;
+    await page.reload();
+    const firstCard=summary.first(), secondCard=summary.nth(1);
+    await secondCard.getByText('$0.04').waitFor();
+    await firstCard.getByText('$0.05').waitFor();
+    assert.equal(await summary.count(),2);
+    assert.equal(await secondCard.locator('.turn-test-reports').count(),0);
+    assert.ok(await firstCard.evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector('[data-conversation-turn="1"]')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    await page.screenshot({path:`${out}/history-${width}-${theme}.png`,animations:'disabled'});
+    // Both turns wrote auth.ts. Switching review must not duplicate the bar or checks.
+    await firstCard.getByRole('button',{name:'审查文件'}).click();
+    await bar.getByText('已查看 0 / 2 个文件').waitFor();
+    await bar.getByText('标为已查看').click();
+    await bar.getByText('已查看 1 / 2 个文件').waitFor();
+    await page.locator('.right-panel-close-button').click();
+    await secondCard.getByRole('button',{name:'审查文件'}).click();
+    await bar.getByText('已查看 0 / 1 个文件').waitFor();
+    assert.equal(await bar.count(),1);
+    await page.locator('.right-panel-close-button').click();
+    await firstCard.getByText('已查看 1 / 2 个文件').waitFor();
+    await page.goto(base+'/?session=other');
+    await page.getByText('另一条会话',{exact:true}).first().waitFor();
+    assert.equal(await summary.count(),0);
+    await page.goto(base+'/?session=root');
+    await secondCard.getByText('$0.04').waitFor();
+    await firstCard.getByText('23 / 24').waitFor();
     assert.deepEqual(errors,[]);
     console.log('PASS',width,theme);
     await page.close();

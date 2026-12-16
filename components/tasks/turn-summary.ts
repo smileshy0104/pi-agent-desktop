@@ -58,6 +58,22 @@ export function summarizeTurn(messages: readonly AgentMessage[], anchors: readon
   };
 }
 
+/** Partition the loaded branch at the same anchors as the transcript. A live
+ * or tool-free tail must never make the overview fall back to an older turn. */
+export function summarizeTurns(messages: readonly AgentMessage[], anchors: readonly boolean[], entryIds: readonly string[], cwd: string, tailBusy: boolean) {
+  const byAnchor = new Map<number, NonNullable<ReturnType<typeof summarizeTurn>>>();
+  let start = -1;
+  for (let end = 0; end <= messages.length; end++) {
+    if (end < messages.length && !anchors[end]) continue;
+    if (start >= 0 && (end < messages.length || !tailBusy)) {
+      const summary = summarizeTurn(messages.slice(start, end), anchors.slice(start, end), entryIds.slice(start, end), cwd);
+      if (summary) byAnchor.set(start, summary);
+    }
+    if (end < messages.length) start = end;
+  }
+  return { byAnchor, latest: byAnchor.get(start) ?? null };
+}
+
 /** Start after the current file, wrapping around. A single unchecked file
  * remains reachable from the summary, but never navigates back to itself. */
 export function nextUnseen(paths: readonly string[], seen: ReadonlySet<string>, current?: string) {

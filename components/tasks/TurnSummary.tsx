@@ -17,14 +17,15 @@ interface Props {
   summary: NonNullable<ReturnType<typeof summarizeTurn>>;
   review: ReviewTarget;
   openRef?: Ref<(path: string) => void>;
+  reviewing: boolean;
+  onReview: () => void;
   cwd: string;
 }
 
 /** Mounted once per final entry. The viewer can switch tabs without losing checks. */
-export function TurnSummary({ summary, review, cwd, openRef }: Props) {
+export function TurnSummary({ summary, review, cwd, openRef, reviewing, onReview }: Props) {
   const { t } = useI18n();
   const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set());
-  const [reviewing, setReviewing] = useState(false);
   const { paths, elapsed, cost, reports } = summary;
   const latest = reports.at(-1);
   const issue = summary.reason === "error" || summary.failed > 0 || reports.some(report => report.error || report.failed || report.cancelled);
@@ -35,7 +36,7 @@ export function TurnSummary({ summary, review, cwd, openRef }: Props) {
   const progress = t("review.progress", { count: seen.size, total: paths.length });
   const unknown = t("i18n.unknown");
   function open(path: string) {
-    setReviewing(true);
+    onReview();
     review.openDiff(path);
   }
   useImperativeHandle(openRef, () => open);

@@ -706,7 +706,7 @@ const FORK_MESSAGE_PATCHES: Record<Locale, {
       "sidebar.tasks": "Tasks",
       "sidebar.tasksRunning": "{count} running",
       "sidebar.tasksWaiting": "{count} waiting",
-      "review.title": "Latest turn",
+      "review.title": "Turn summary",
       "review.aborted": "Stopped",
       "review.error": "Response failed",
       "review.length": "Response truncated",

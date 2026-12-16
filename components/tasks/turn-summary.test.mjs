@@ -3,7 +3,7 @@ import test from "node:test";
 import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true });
-const { summarizeTurn, nextUnseen } = await jiti.import("./turn-summary.ts");
+const { summarizeTurn, summarizeTurns, nextUnseen } = await jiti.import("./turn-summary.ts");
 const user = { role: "user", timestamp: 1000 };
 const call = (id, path, toolName = "edit") => ({ type: "toolCall", toolName, toolCallId: id, input: { path } });
 const result = (toolCallId, isError = false) => ({ role: "toolResult", toolCallId, isError, content: [] });
@@ -47,6 +47,27 @@ test("test reports require a matched runner and coherent final counts, not comma
     output('a', footer + '\n\nCommand exited with code 1'), output('b'), output('c', footer.replace('tests 4', 'tests 40')),
     output('d'), result('e'), final]);
   assert.deepEqual(reports, [{ id:'a', total:4, passed:2, failed:1, skipped:1, cancelled:0, error:true }]);
+});
+
+test("history keeps completed turns through a follow-up without reusing old results or counting a partial page", () => {
+  const first = [user, assistant(call("same", "one.ts")), result("same"), final];
+  const second = [user, assistant(call("same", "two.ts")), result("same", true), { ...final, stopReason: "error" }];
+  const history = [assistant(call("old", "partial.ts")), result("old"), final, ...first, ...second];
+  const collect = (messages, busy = false) => summarizeTurns(messages, messages.map(m => m.role === "user"),
+    messages.map((_, i) => String(i)), "/work", busy);
+  const { byAnchor, latest } = collect(history);
+  assert.deepEqual([...byAnchor.keys()], [3, 7]);
+  assert.deepEqual(byAnchor.get(3).paths, ["/work/one.ts"]);
+  assert.equal(byAnchor.get(3).failed, 0);
+  assert.equal(latest, byAnchor.get(7));
+  assert.equal(latest.failed, 1);
+  assert.deepEqual(latest.paths, []);
+  assert.deepEqual([...collect(history, true).byAnchor.keys()], [3]);
+  assert.equal(collect(history, true).latest, null);
+  const followUp = collect([...history, user, final]);
+  assert.equal(followUp.latest, null);
+  assert.deepEqual(followUp.byAnchor, byAnchor);
+  assert.deepEqual(collect([...history, user], true).byAnchor, byAnchor);
 });
 
 test("review wraps in first-write order and skips checked files and the current file", () => {

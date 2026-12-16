@@ -32,7 +32,7 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 import { phaseLabel } from "@/lib/chat-phase-label";
 import { ExecutionOverview, type ExecutionTarget } from "./tasks/ExecutionOverview";
 import { TurnSummary, type ReviewTarget } from "./tasks/TurnSummary";
-import { summarizeTurn } from "./tasks/turn-summary";
+import { summarizeTurns } from "./tasks/turn-summary";
 import { useAgentSession, type AgentEndInfo, type NoticeItem } from "@/hooks/useAgentSession";
 import { useDragDrop } from "@/hooks/useDragDrop";
 import { useScrollbarVisibility } from "@/hooks/useScrollbarVisibility";
@@ -986,10 +986,12 @@ export function ChatWindow({ session, executionTarget, reviewTarget, workspaceKi
   }, [activeToolResults, messages]);
   const inputHistory = useMemo(() => buildComposerHistory(messages), [messages]);
   const openReviewRef = useRef<((path: string) => void) | null>(null);
-  const reviewCwd = reviewTarget && session && !chatOnly && !panel && !loading && !sessionBusy
-    && !streamState.isStreaming && !isCompacting && !retryInfo ? session.cwd : undefined;
-  const summary = useMemo(() => reviewCwd ? summarizeTurn(messages, turnAnchors, entryIds, reviewCwd) : null,
-    [reviewCwd, messages, turnAnchors, entryIds]);
+  const [reviewOwner, setReviewOwner] = useState<string | null>(null);
+  const reviewCwd = reviewTarget && session && !chatOnly && !panel && !loading ? session.cwd : undefined;
+  const tailBusy = sessionBusy || streamState.isStreaming || isCompacting || Boolean(retryInfo);
+  const summaries = useMemo(() => reviewCwd ? summarizeTurns(messages, turnAnchors, entryIds, reviewCwd, tailBusy) : null,
+    [reviewCwd, messages, turnAnchors, entryIds, tailBusy]);
+  const summary = summaries?.latest ?? null;
 
   const overviewVisible = Boolean(executionTarget);
   const overviewAnswer = useMemo(() => {
@@ -1711,6 +1713,17 @@ export function ChatWindow({ session, executionTarget, reviewTarget, workspaceKi
                     recoverTruncation: endIdx === messages.length && !streamState.isStreaming && !hasAssistantAnswer(finalAnswerMessage),
                   }));
                 }
+                const turn = summaries?.byAnchor.get(userIdx);
+                if (turn && reviewTarget && session) {
+                  // Two turns can edit the same path. Only the turn that opened
+                  // review owns the viewer bar; the overview targets the tail.
+                  const key = `${session.id}:${turn.id}`;
+                  rendered.push(
+                    <TurnSummary key={key} summary={turn} review={reviewTarget} cwd={session.cwd}
+                      reviewing={reviewOwner === key} onReview={() => setReviewOwner(key)}
+                      openRef={turn === summary ? openReviewRef : undefined} />,
+                  );
+                }
                 for (let renderIdx = finalAssistantIdx + 1; renderIdx < endIdx; renderIdx++) {
                   rendered.push(renderMessage(renderIdx));
                 }
@@ -1758,9 +1771,6 @@ export function ChatWindow({ session, executionTarget, reviewTarget, workspaceKi
               />
             )}
 
-            {summary && reviewTarget && session && (
-              <TurnSummary key={`${session.id}:${summary.id}`} summary={summary} review={reviewTarget} openRef={openReviewRef} cwd={session.cwd} />
-            )}
             <div ref={promptAnchorSpacerRef} aria-hidden="true" />
             <div ref={composerOverlaySpacerRef} aria-hidden="true" />
             </div>
