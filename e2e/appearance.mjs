@@ -81,6 +81,41 @@ try{
       await controls.close();
     }
   }
+  // WKWebView reports the forced native appearance until set_ui_theme clears
+  // it. Emulate that feedback loop, including a reload with a stale override.
+  for (const system of ['dark','light']) {
+    const forced = system==='dark'?'light':'dark';
+    const page=await browser.newPage({colorScheme:forced,reducedMotion:'reduce'});
+    const calls=[];
+    await page.exposeFunction('applyNativeTheme',async preference=>{
+      calls.push(preference);
+      await page.emulateMedia({colorScheme:preference==='auto'?system:preference});
+    });
+    await page.addInitScript(forced=>{
+      localStorage.setItem('pi-locale','en');
+      if(!localStorage.getItem('pi-theme'))localStorage.setItem('pi-theme',forced);
+      window.__TAURI_INTERNALS__={invoke:async (command, args)=>{
+        if(command==='set_ui_theme')await window.applyNativeTheme(args.theme);
+      }};
+    },forced);
+    const check=async expected=>page.waitForFunction(t=>document.documentElement.dataset.theme===t && document.documentElement.classList.contains('dark')===(t==='dark'),expected,{timeout:5000});
+    await page.goto(url);
+    await check(forced);
+    await page.locator('input[name=theme][value=auto]').locator('..').click();
+    await check(system);
+    assert.equal(calls.at(-1),'auto');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('pi-theme')),'auto');
+    // Let the media-query change event for the first transition finish before
+    // flipping it again. Chromium coalesces changes in the same frame.
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    await page.emulateMedia({colorScheme:forced});
+    await check(forced);
+    assert.equal(calls.at(-1),'auto','system changes must not pin the window');
+    await page.reload();
+    await check(system);
+    assert.equal(calls.at(-1),'auto');
+    await page.close();
+  }
   await writeFile(out+'/results.json',JSON.stringify({themes:['light','dark'],widths:[1464,1280,1024,800,640,390,320]},null,2));
   console.log('PASS: colour mode only, flat neutral canvas, light/dark, desktop and narrow widths');
 }finally{await browser.close();await new Promise(r=>server.close(r));}
