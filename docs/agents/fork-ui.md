@@ -232,6 +232,8 @@ The fresh main composer shows up to three recent session roots below the starter
 
 More → Execution overview opens a transient project viewer tab. Never persist it as a file. The portal target must stay empty in AppShell: removing fallback text there can clear the portal's first render. ChatWindow supplies the selected session's existing stream, turn anchors and dialogs, not a second SSE connection. The timer measures local observation only. The latest loaded turn counts results and live top-level calls once per ID; a call with no result or live event is not counted. Only successful `update_plan` calls with a structured `plan` list produce a checklist; the client neither installs a tool nor infers progress from prose. Child rows show direct subagents for the session, not side chats or only those from this turn.
 
+The overview shows the latest settled tool turn’s final answer excerpt (the same answer blocks as chat, not thinking or tool output), measured elapsed time and any recognized test report. Returning to the answer targets its stored entry. Failed and missing calls remain visible outside the collapsed tool log. Only confirmed calls and live events count toward its grouped totals. A finished turn does not establish that the user’s goal succeeded.
+
 Plan segments reflect individual reported steps. File rows use the same successful tool results as the summary; line counts are cumulative tool edits, not net Git changes. A whole-file write counts its content. Opening a file reuses the existing Diff viewer and, for settled turns, the summary's review state.
 
 Run `E2E_BROWSER_CHANNEL=chrome node e2e/execution-overview.mjs` against the running dev server; the browser intercepts API requests and uses synthetic sessions.

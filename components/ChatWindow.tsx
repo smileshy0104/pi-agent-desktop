@@ -991,6 +991,13 @@ export function ChatWindow({ session, executionTarget, reviewTarget, workspaceKi
   const summary = useMemo(() => reviewCwd ? summarizeTurn(messages, turnAnchors, entryIds, reviewCwd) : null,
     [reviewCwd, messages, turnAnchors, entryIds]);
 
+  const overviewVisible = Boolean(executionTarget);
+  const overviewAnswer = useMemo(() => {
+    if (!overviewVisible || summary?.reason !== "stop") return null;
+    const final = messages[entryIds.lastIndexOf(summary.id)];
+    return final ? getAssistantPreviewText(final) : null;
+  }, [overviewVisible, summary, messages, entryIds]);
+
   const isEmptyNew = isNew && !loading && !error && messages.length === 0 && !streamState.isStreaming && !sessionBusy;
   useScrollbarVisibility(scrollContainerRef, Boolean(session?.id) || !isEmptyNew);
 
@@ -1340,6 +1347,14 @@ export function ChatWindow({ session, executionTarget, reviewTarget, workspaceKi
           onOpenDiff={reviewTarget && (path => (openReviewRef.current ?? reviewTarget.openDiff)(path))}
           messages={messages}
           anchors={turnAnchors}
+          summary={summary}
+          answer={overviewAnswer}
+          onShowAnswer={() => {
+            executionTarget.onReturn();
+            const target = summary && scrollContainerRef.current?.querySelector<HTMLElement>(`[data-entry-id="${CSS.escape(summary.id)}"]`);
+            if (target) scrollToMessage(target);
+            else scrollToBottom("instant");
+          }}
           hasEarlier={hasEarlierMessages}
           loading={loading}
           busy={sessionBusy || streamState.isStreaming}

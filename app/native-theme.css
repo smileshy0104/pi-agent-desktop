@@ -12224,6 +12224,25 @@ html.dark .artifacts-thumb[data-tone="data"] { --tone: #4fc1d6; }
 .execution-overview li { padding-block: var(--space-2); }
 .execution-overview li small, .execution-child small { flex: none; max-width: 48%; text-align: end; }
 .execution-overview code { font-size: var(--fs-small); }
+.execution-result p {
+  margin: 0;
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.execution-overview .execution-issues h4 { color: var(--danger); }
+.execution-history summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-weight: var(--fw-medium);
+  padding-block: var(--space-1);
+  line-height: 1.5;
+}
+.execution-history summary small { display: block; margin-top: var(--space-1); }
+.execution-history summary:hover { color: var(--text); }
+.execution-history summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .execution-activity {
   display: flex;
   align-items: baseline;
@@ -12315,7 +12334,7 @@ html.dark .artifacts-thumb[data-tone="data"] { --tone: #4fc1d6; }
   color: color-mix(in srgb, var(--info) 66%, var(--text));
 }
 @media (pointer: coarse) {
-  .execution-overview button, .execution-files-section button:not(.native-button), .turn-test-reports summary { min-height: 44px; }
+  .execution-overview button, .execution-files-section button:not(.native-button), .execution-history summary, .turn-test-reports summary { min-height: 44px; }
 }
 
 /* Tasks page (components/tasks/TasksView.tsx): reuses the Scheduled page's

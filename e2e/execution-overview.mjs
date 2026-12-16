@@ -119,8 +119,14 @@ try {
       window.emitAgent({type:'agent_start'});
       window.emitAgent({type:'tool_execution_start',toolName:'bash',toolCallId:'b'});
     });
+    const historyToggle = panel.locator('.execution-history summary');
+    await panel.locator('.execution-activity').getByText(/bash/).waitFor();
+    await historyToggle.getByText(/bash × 1/).waitFor();
+    assert.equal(await panel.locator('code:visible').count(),0);
+    await historyToggle.press('Enter');
     await panel.locator('code').filter({hasText:'bash'}).waitFor();
-    assert.equal(await panel.locator('code').count(),4);
+    assert.equal(await panel.locator('code:visible').count(),4);
+    await historyToggle.press('Enter');
     assert.equal(await panel.locator('.execution-plan-meter [data-state=completed]').count(),1);
     assert.equal(await panel.locator('.execution-plan-meter [data-state=in_progress]').count(),1);
     const label = panel.locator('.execution-file-path').filter({hasText:'auth.ts'});
@@ -182,12 +188,19 @@ try {
     assert.equal(await answer.locator('.message-assistant-model .message-meta').count(),1);
     assert.equal(await answer.locator('.message-assistant-footer .message-meta').count(),0);
     assert.ok(await page.locator('.app-topbar').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-    if (visual && width>640) {
-      await shortcut.click();
-      await panel.locator('.execution-files-section').waitFor();
-    }
-    await capture(3);
-    if (visual && width>640) await shortcut.click();
+    await more.click();
+    await menu.getByRole('menuitem',{name:/执行概览/}).click();
+    const result=panel.locator('.execution-result');
+    await result.getByText('已更新登录模块和测试文件。',{exact:true}).waitFor();
+    await result.getByText(/23 通过 · 0 失败 · 1 跳过/).waitFor();
+    await historyToggle.getByText(/write × 2/).waitFor();
+    assert.equal(await panel.locator('code:visible').count(),0);
+    await panel.screenshot({path:`${out}/result-${width}-${theme}.png`,animations:'disabled'});
+    if (width>640) await capture(3);
+    await result.getByRole('button').click();
+    await panel.waitFor({state:'detached'});
+    await answer.waitFor();
+    if (width<=640) await capture(3);
     await page.screenshot({path:`${out}/conversation-${theme}.png`,animations:'disabled'});
     await summary.screenshot({path:`${out}/summary-${theme}.png`});
     if(width>640){

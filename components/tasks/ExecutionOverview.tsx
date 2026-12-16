@@ -6,7 +6,8 @@ import { useI18n } from "@/hooks/useI18n";
 import { phaseLabel } from "@/lib/chat-phase-label";
 import { formatStepSeconds } from "@/lib/tool-step-groups";
 import type { AgentMessage, SessionInfo } from "@/lib/types";
-import { executionDetails } from "./execution";
+import { executionDetails, type Operation } from "./execution";
+import type { summarizeTurn } from "./turn-summary";
 import { extractTurnWrittenFiles } from "@/lib/turn-written-files";
 import { getFileName, getRelativeFilePath } from "@/lib/file-paths";
 import { getFileIcon } from "../FileIcons";
@@ -24,6 +25,9 @@ interface Props extends Omit<ExecutionTarget, "slot"> {
   messages: readonly AgentMessage[];
   anchors: readonly boolean[];
   hasEarlier: boolean;
+  summary: ReturnType<typeof summarizeTurn>;
+  answer: string | null;
+  onShowAnswer: () => void;
   phase: AgentPhase;
   busy: boolean;
   loading: boolean;
@@ -45,9 +49,33 @@ function Elapsed({ start }: { start: number }) {
   return <small>{t("execution.observed", { duration: formatStepSeconds(Math.max(0, Math.floor((now - start) / 1000))) })}</small>;
 }
 
+function ToolHistory({ operations, executed }: { operations: Operation[]; executed: number }) {
+  const { t } = useI18n();
+  const counts = new Map<string, number>();
+  for (const op of operations) {
+    if (op.state !== "unknown") counts.set(op.name, (counts.get(op.name) ?? 0) + 1);
+  }
+  return (
+    <details className="execution-history">
+      <summary>
+        {t("execution.latest", { count: executed })}
+        {counts.size > 0 && <small>{Array.from(counts, ([name, count]) => `${name} × ${count}`).join(" · ")}</small>}
+      </summary>
+      <ol>{operations.map(op => (
+        <li key={op.id} data-state={op.state}>
+          <code>{op.name}</code>
+          <small>{op.durationMs != null && op.durationMs >= 0 && `${op.durationMs} ms · `}
+            {op.state === "unknown" ? t("execution.unknown") : t(`agentSwitcher.status.${op.state}`)}
+          </small>
+        </li>
+      ))}</ol>
+    </details>
+  );
+}
+
 export const ExecutionOverview = memo(function ExecutionOverview({
   session, messages, anchors, hasEarlier, phase, busy, loading, waiting, compacting, retrying,
-  observedStart, members, runningIds, onSelect, onReturn, onOpenDiff,
+  observedStart, members, runningIds, onSelect, onReturn, onOpenDiff, summary, answer, onShowAnswer,
 }: Props) {
   const { t } = useI18n();
   const livePhase = busy ? phase : null;
@@ -58,9 +86,16 @@ export const ExecutionOverview = memo(function ExecutionOverview({
   }, [messages, anchors, livePhase, session.cwd]);
   const children = members.filter(member => member.relation?.kind === "subagent"
     && member.relation.parentSessionId === session.id);
+  const failures = operations.filter(op => op.state === "failed");
+  const missing = operations.length - executed;
+  const report = summary?.reports.at(-1);
+  const settled = summary && !loading && !waiting && !busy && !compacting && !retrying;
+  const needsReview = failures.length > 0 || missing > 0 || summary?.reports.some(r => r.error || r.failed || r.cancelled);
+  const status = !settled ? "execution.idle" : summary.reason !== "stop" ? `review.${summary.reason}`
+    : needsReview ? "review.check" : "review.finished";
   const activity = waiting ? t("tasks.waiting") : compacting ? t("tasks.activity.compacting")
     : retrying ? t("tasks.activity.retrying") : loading ? t("tasks.loading")
-      : phaseLabel(livePhase, t) ?? t(busy ? "tasks.calendar.status.running" : "execution.idle");
+      : phaseLabel(livePhase, t) ?? t(busy ? "tasks.calendar.status.running" : status);
   const active = busy || compacting || retrying;
   return (
     <section className="execution-overview" aria-label={t("execution.title")}>
@@ -72,6 +107,24 @@ export const ExecutionOverview = memo(function ExecutionOverview({
         {active && observedStart != null && <Elapsed start={observedStart} />}
         {waiting && <button type="button" className="native-button" onClick={onReturn}>{t("execution.return")}</button>}
       </header>
+      {settled && (answer || report || summary.elapsed != null) && (
+        <section className="execution-result">
+          <h4>{t("execution.result")}
+            {summary.elapsed != null && <span>{summary.elapsed < 1000 ? `${summary.elapsed} ms` : formatStepSeconds(Math.round(summary.elapsed / 1000))}</span>}
+          </h4>
+          {answer && <p dir="auto">{answer.slice(0, 400)}{answer.length > 400 && "…"}</p>}
+          {report && <small>{t("review.reportCounts", {
+            passed: report.passed, failed: report.failed, skipped: report.skipped, cancelled: report.cancelled,
+          })}{report.error && ` · ${t("review.commandError")}`}</small>}
+          {answer && <button type="button" className="native-button" onClick={onShowAnswer}>{t("execution.showAnswer")}</button>}
+        </section>
+      )}
+      {(failures.length > 0 || missing > 0) && (
+        <section className="execution-issues">
+          {failures.length > 0 && <h4>{t("review.failures")} · {failures.length} <span>{[...new Set(failures.map(op => op.name))].join(", ")}</span></h4>}
+          {missing > 0 && <small>{t("review.missing", { count: missing })}</small>}
+        </section>
+      )}
       {plan && (
         <section className="execution-plan-section">
           <h4>{t("execution.plan")} <span>{plan.filter(step => step.status === "completed").length} / {plan.length}</span></h4>
@@ -121,17 +174,9 @@ export const ExecutionOverview = memo(function ExecutionOverview({
         </section>
       )}
       <section>
-        <h4>{t("execution.latest")} <span>{executed}</span></h4>
         {partial && hasEarlier && <small>{t("execution.partial")}</small>}
         {!operations.length && !loading && <small>{t("execution.noCalls")}</small>}
-        <ol>{operations.map(op => (
-          <li key={op.id} data-state={op.state}>
-            <code>{op.name}</code>
-            <small>{op.durationMs != null && op.durationMs >= 0 && `${op.durationMs} ms · `}
-              {op.state === "unknown" ? t("execution.unknown") : t(`agentSwitcher.status.${op.state}`)}
-            </small>
-          </li>
-        ))}</ol>
+        {operations.length > 0 && <ToolHistory key={anchors.lastIndexOf(true)} operations={operations} executed={executed} />}
       </section>
     </section>
   );
