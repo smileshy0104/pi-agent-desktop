@@ -31,6 +31,7 @@ const data = {
   '/api/models/enabled':{error:'No model calls in UI tests'},
   '/api/skills':{skills:['Review','Design','Test'].map(name=>({name,description:'Test skill',filePath:'D:/fixture/'+name+'/SKILL.md',
     baseDir:'D:/fixture/'+name,disableModelInvocation:false,sourceInfo:{source:'user',scope:'user'}})),diagnostics:[],projectResourcesLoaded:true},
+  '/api/skills/content':{content:'Read the brief before reviewing the design.'},
   '/api/plugins/search':{packages:[],nextOffset:null},
   '/api/plugins':{packages:[],standaloneExtensions:['First extension','Second extension','Third extension'].map(name=>({
     name,kind:'extension',scope:'global',path:'D:/fixture/'+name+'.ts',relativePath:name+'.ts',enabled:true})),
@@ -139,13 +140,40 @@ try {
           await host.getByRole('radio',{name:'简体中文',exact:true}).click();
           for(const group of await groups.all())await segments(page,group);
           await page.screenshot({path:`${out}/${theme}-${width}-general.png`});
-        } else await page.screenshot({path:`${out}/${theme}-${width}-appearance.png`});
+        } else {
+          const previews = host.locator('.settings-theme-preview');
+          assert.deepEqual(await previews.evaluateAll(nodes=>nodes.map(node=>node.dataset.mode)), ['auto','light','dark']);
+          const [system,light,dark] = await previews.evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).backgroundColor));
+          assert.notEqual(light,dark);
+          assert.equal(system,theme==='light'?light:dark);
+          await page.mouse.move(0,0);
+          await page.screenshot({path:`${out}/${theme}-${width}-appearance.png`});
+        }
       } else {
         const list = host.locator('.config-sidebar-list'); const rows=list.locator('.config-sidebar-item');
-        await rows.nth(2).waitFor();await rows.nth(1).click();
+        await rows.nth(2).waitFor();
+        const intro = host.locator('.settings-resource-intro');
+        assert.equal(await intro.isVisible(), width>640);
+        assert.doesNotMatch(await intro.innerText(),/settingsResource\./);
+        const add = host.locator('.config-list-action-button');
+        assert.ok((await add.boundingBox()).y < (await list.boundingBox()).y, `${section}: add precedes rows`);
+        assert.ok(await list.locator('.config-resource-summary').count()>0,section);
+        const selectedName = await rows.nth(1).locator('.config-sidebar-text').innerText();
+        await rows.nth(1).click();
+        const detail = host.locator('.config-detail');
+        await detail.locator('.config-detail-header').first().waitFor();
+        assert.ok(await detail.evaluate(el=>el.scrollWidth<=el.clientWidth+1),`${section}: ${width}px detail must fit`);
+        await page.mouse.move(0,0);
+        await page.screenshot({path:`${out}/${theme}-${width}-${section}-detail.png`,animations:'disabled'});
         // A phone opens the row's detail as its own level (P1); Back returns to the list, selection kept.
         if(width<=640){
           await host.locator('.config-split-view[data-pane="detail"]').waitFor();
+          assert.equal(await page.locator('.settings-dialog-title').innerText(),selectedName,'phone title excludes summary');
+          const targets = await detail.locator('.config-detail-actions .config-button, .config-detail-actions .config-switch').evaluateAll(nodes=>nodes.map(el=>{
+            const hit=getComputedStyle(el,'::before');
+            return Math.max(el.offsetHeight,parseFloat(hit.height)||0);
+          }));
+          assert.ok(targets.every(size=>size>=44),`${section}: detail touch targets ${targets}`);
           await page.locator('.settings-phone-back').click();
           await host.locator('.config-split-view[data-pane="list"]').waitFor();
         }
@@ -169,6 +197,7 @@ try {
         await rows.nth(2).focus();await page.keyboard.press('Tab');await page.keyboard.press('Shift+Tab');
         assert.ok(await rows.nth(2).evaluate(el=>parseFloat(getComputedStyle(el).outlineWidth)>=2));
         if(section==='agents'){
+          if(width<=390)assert.ok(await host.locator('.agents-feature-copy').evaluate(el=>el.clientWidth>innerWidth*0.8),'sub-agent description needs its own line');
           await host.locator('.config-list-action-button').click();
           await segments(page,host.locator('.config-scope-switch'));
         }
@@ -227,6 +256,21 @@ try {
     await input.fill('font size');
     await input.press('Enter');
     await page.locator('.settings-chat-option:focus #settings-chat-content-font-size').waitFor();
+    for (const [query,selector] of [
+      [locale==='en'?'notifications':'通知','[data-topic=sound]:focus'],
+      [locale==='en'?'permissions':locale==='zh-CN'?'权限':'權限','.settings-chat-option:focus #settings-chats-tools'],
+      [locale==='en'?'model services':locale==='zh-CN'?'模型服务':'模型服務',width===320?'.settings-section-host:focus .models-service-filter':'.settings-resource-intro:focus'],
+    ]) {
+      if (width === 320) await back.click();
+      // Let the preceding destination's scrollIntoView dispatch its scroll event
+      // before opening the next popover (AppCombobox dismisses on outside scroll).
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+      await input.fill(query);
+      await input.press('ArrowDown');
+      await option.waitFor();
+      await input.press('Enter');
+      await page.locator(selector).waitFor();
+    }
     assert.deepEqual(errors, []);
     await page.close();
   }

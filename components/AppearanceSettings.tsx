@@ -42,8 +42,11 @@ export function AppearanceSettings() {
               <label key={option.id} className="settings-theme-option">
                 <input type="radio" name="theme" value={option.id} checked={preference === option.id}
                   onChange={() => setThemePreference(option.id)} className="sr-only" />
-                <ThemeIcon preference={option.id} />
-                <span className="settings-theme-option-label">{t(option.label)}</span>
+                <span className="settings-theme-preview" data-mode={option.id} aria-hidden="true">
+                  <span className="settings-theme-preview-rail" />
+                  <span className="settings-theme-preview-chat" />
+                </span>
+                <span className="settings-theme-option-label"><ThemeIcon preference={option.id} />{t(option.label)}</span>
               </label>
             ))}
           </div>

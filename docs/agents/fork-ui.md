@@ -211,7 +211,10 @@ Pinned and archived sessions and chats, pinned projects and archived projects ar
 - A signed desktop update installs and relaunches the app, so `AppUpdatesSection` reports `busy` up to `SettingsPanel`, which keeps backdrop clicks and Escape from dismissing the dialog mid-upgrade. That is the reason for the `onBusyChange` prop; don't drop it when refactoring the panel.
 - `UpdateReminder` opens the panel at `general`, where the update status now lives. `components/fork-extractions.test.mjs` pins that the update/desktop code stays in those fork-owned files instead of being regrouped into `SettingsPanel.tsx`.
 
-### Searching settings (#331)
+### Resource pages and search (#331)
+
+- Keep the seven routes. The prototype’s notifications and permissions are search aliases for the existing completion sound and Chats tool list, not new global policies. Project tools still belong to the composer. The Appearance previews are decorations inside the three real mode radios; System previews the OS preference.
+- Resource pages share a desktop introduction and the existing `ConfigSplitView`. Phones use the home descriptions and drill-down instead. Keep the add action before the filter in DOM and tab order. `ConfigSidebarText.summary` sits outside `.config-sidebar-text` so the phone detail title stays the name alone. Show transport only for MCP subtitles, never configuration values, and never index resource subtitles in Settings search.
 
 `SettingsSearch` lives in the desktop caption row or the phone's home list, outside the roving section navigation. Search indexes translated labels and aliases, never form values or credentials. Selecting a result reuses section activation and phone history; match the destination only inside the visible section host after React commits, and focus the row rather than activating a control. `AppCombobox.onPickOption` accepts prefiltered navigation results; omitting it keeps the free-text behavior of worktree completion. `E2E_BROWSER_CHANNEL=chrome node e2e/settings-controls.mjs` checks navigation without calling live services.
 

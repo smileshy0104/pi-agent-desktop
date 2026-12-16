@@ -571,11 +571,16 @@ export function SettingsPanel({
     () => new Set([section]),
   );
   // Which sections need a project is decided once, in lib/settings-navigation.ts.
-  const sections: { id: SettingsSection; label: string; requiresProject: boolean }[] = SETTINGS_SECTION_ITEMS.map((item) => ({
-    id: item.id,
-    label: t(item.labelKey),
-    requiresProject: settingsSectionRequiresProject(item.id),
-  }));
+  const sections = SETTINGS_SECTION_ITEMS.map((item) => {
+    const resource = item.id !== "general" && item.id !== "appearance";
+    return {
+      id: item.id,
+      label: t(item.labelKey),
+      requiresProject: settingsSectionRequiresProject(item.id),
+      resourceTitle: resource ? t(`settingsResource.${item.id}`) : undefined,
+      resourceHint: resource ? t(`settingsResource.${item.id}Hint`) : undefined,
+    };
+  });
   const sectionRequiresProject = settingsSectionRequiresProject(section);
   // P1: a phone shows one level at a time (sections, a section, a row's detail).
   const isPhone = useIsMobile();
@@ -661,8 +666,9 @@ export function SettingsPanel({
     if (!host || section !== destination.section) return;
     const match = destination.selector ? host.querySelector<HTMLElement>(destination.selector) : null;
     // Focus a row, not a switch or text box: navigation must not change a value or open a phone keyboard.
+    const intro = host.querySelector<HTMLElement>(".settings-resource-intro");
     const target = match?.closest<HTMLElement>(".settings-chat-option, .settings-option, .settings-general-section")
-      ?? host.querySelector<HTMLElement>(".settings-general-title") ?? host;
+      ?? (intro?.offsetHeight ? intro : host.querySelector<HTMLElement>(".settings-general > .settings-general-title")) ?? host;
     target.tabIndex = -1;
     target.focus({ preventScroll: true });
     if (target !== host) target.scrollIntoView({ block: "center", inline: "nearest" });
@@ -690,16 +696,29 @@ export function SettingsPanel({
     tabs[next].focus();
   };
 
-  const sectionHost = (id: SettingsSection, content: ReactNode) => mountedSections.has(id) ? (
-    <div
-      key={id}
-      hidden={section !== id || phone.level === "home"}
-      data-phone-level={isPhone ? phone.level : undefined}
-      className="settings-section-host"
-    >
-      {content}
-    </div>
-  ) : null;
+  const sectionHost = (id: SettingsSection, content: ReactNode) => {
+    if (!mountedSections.has(id)) return null;
+    const item = sections.find(section => section.id === id);
+    return (
+      <div
+        key={id}
+        hidden={section !== id || phone.level === "home"}
+        data-phone-level={isPhone ? phone.level : undefined}
+        className="settings-section-host"
+      >
+        {item?.resourceTitle && (
+          <header className="settings-resource-intro">
+            <SettingsSectionIcon section={id} size={20} />
+            <div>
+              <h2 className="settings-general-title">{item.resourceTitle}</h2>
+              <p>{item.resourceHint}</p>
+            </div>
+          </header>
+        )}
+        {content}
+      </div>
+    );
+  };
 
   return (
     <div
@@ -768,23 +787,21 @@ export function SettingsPanel({
               {search}
               {sections.map((item) => {
                 const disabled = item.requiresProject && !cwd;
+                const note = disabled ? t("settings.projectRequired") : item.resourceHint;
                 return (
                   <button
                     key={item.id}
                     type="button"
                     className="settings-phone-home-item"
                     disabled={disabled}
-                    aria-describedby={disabled ? `settings-phone-home-${item.id}-note` : undefined}
+                    aria-describedby={note ? `settings-phone-home-${item.id}-note` : undefined}
+                    aria-label={item.label}
                     onClick={() => openSectionFromHome(item.id)}
                   >
                     <SettingsSectionIcon section={item.id} size={20} />
                     <span className="settings-phone-home-label">
                       <span>{item.label}</span>
-                      {disabled && (
-                        <span id={`settings-phone-home-${item.id}-note`} className="settings-phone-home-note">
-                          {t("settings.projectRequired")}
-                        </span>
-                      )}
+                      {note && <span id={`settings-phone-home-${item.id}-note`} className="settings-phone-home-note">{note}</span>}
                     </span>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="settings-phone-home-chevron">
                       <path d="m9 18 6-6-6-6" />

@@ -1065,6 +1065,11 @@ export function McpConfigView({
 
       <ConfigSplitView>
         <ConfigSidebar>
+          {data && (
+            <ConfigListAction ref={addActionRef} active={adding} onClick={onAddOpen}>
+              {t("mcp.add.action")}
+            </ConfigListAction>
+          )}
           {data && <ConfigListFilter {...filter.input} label={t("configFilter.mcp")}
             empty={filter.active && !matchingGroups.length}
             bulkPaused={filter.active && matchingGroups.length > 0} />}
@@ -1109,11 +1114,6 @@ export function McpConfigView({
               </>
             ) : null}
           </ConfigSidebarList>
-          {data && (
-            <ConfigListAction ref={addActionRef} active={adding} onClick={onAddOpen}>
-              {t("mcp.add.action")}
-            </ConfigListAction>
-          )}
         </ConfigSidebar>
 
         <ConfigDetail>
@@ -1390,7 +1390,10 @@ function McpServerGroupList({
             onClick={() => onSelect(key)}
           >
             <ConfigStatusDot {...mcpStatusDot(tone)} />
-            <ConfigSidebarText className={`is-grow${tone === "on" ? "" : " is-muted"}`}>{name}</ConfigSidebarText>
+            <ConfigSidebarText className={`is-grow${tone === "on" ? "" : " is-muted"}`}
+              summary={server.transport ? t(`mcp.transport.${server.transport}`) : undefined}>
+              {name}
+            </ConfigSidebarText>
             {badgeKey && <span className={`mcp-sidebar-badge is-${tone}`}>{t(badgeKey)}</span>}
           </ConfigSidebarItem>
         );

@@ -894,6 +894,9 @@ export function SkillsConfig({
         <ConfigSplitView>
           {/* Left: skill list */}
           <ConfigSidebar>
+            <ConfigListAction onClick={() => { filter.clear(); setAddMode(true); }} active={addMode}>
+              {t("i18n.addSkill")}
+            </ConfigListAction>
             <ConfigListFilter {...filter.input} label={t("configFilter.skills")}
               empty={filter.active && !loading && !error && skills.length > 0 && !matchingSkills.length}
               bulkPaused={filter.active && !loading && !error && matchingSkills.length > 0} />
@@ -965,7 +968,7 @@ export function SkillsConfig({
                         }}
                       >
                         <ConfigStatusDot active={!disabled} />
-                        <ConfigSidebarText className={`is-grow${disabled ? " is-muted" : ""}`}>
+                        <ConfigSidebarText className={`is-grow${disabled ? " is-muted" : ""}`} summary={skill.description}>
                           {skill.name}
                         </ConfigSidebarText>
                         {disabled && <span className="config-row-badge" title={t("i18n.hiddenButInvocable")}>{t("configFilter.manual")}</span>}
@@ -1012,13 +1015,6 @@ export function SkillsConfig({
                 })()
               )}
             </ConfigSidebarList>
-            {/* Add skill button */}
-            <ConfigListAction
-                onClick={() => { filter.clear(); setAddMode(true); }}
-                active={addMode}
-              >
-                 {t("i18n.addSkill")}
-            </ConfigListAction>
           </ConfigSidebar>
 
           {/* Right: detail or add panel */}

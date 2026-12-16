@@ -946,6 +946,18 @@ export function PluginsConfig({
 
         <ConfigSplitView>
           <ConfigSidebar>
+            <ConfigListAction
+              active={addMode}
+              onClick={() => {
+                filter.clear();
+                setAddMode(true);
+                setDiscovering(false);
+                setActionError(null);
+                setActionMessage(null);
+              }}
+            >
+              {t("i18n.addPlugin")}
+            </ConfigListAction>
             <ConfigListFilter {...filter.input} label={t("configFilter.plugins")}
               empty={filter.active && !loading && !error && packages.length + standaloneExtensions.length > 0
                 && !matchingPackages.length && !matchingExtensions.length}
@@ -989,7 +1001,7 @@ export function PluginsConfig({
                             }}
                           >
                             <ConfigStatusDot active={extension.enabled} />
-                            <ConfigSidebarText className={`is-grow${extension.enabled ? "" : " is-muted"}`}>
+                            <ConfigSidebarText className={`is-grow${extension.enabled ? "" : " is-muted"}`} summary={extension.enabled ? statusLabel("loaded", t) : undefined}>
                               {extension.name}
                             </ConfigSidebarText>
                             {!extension.enabled && <span className="config-row-badge">{t("i18n.disabled")}</span>}
@@ -1038,7 +1050,7 @@ export function PluginsConfig({
                               }}
                             >
                               <ConfigStatusDot active={!pkg.disabled} color={statusColor(pkg.status)} />
-                              <ConfigSidebarText className={`is-grow${pkg.disabled ? " is-muted" : ""}`}>
+                              <ConfigSidebarText className={`is-grow${pkg.disabled ? " is-muted" : ""}`} summary={pkg.description}>
                                 {pkg.source}
                               </ConfigSidebarText>
                               {(pkg.status === "missing" || pkg.disabled) && (
@@ -1060,18 +1072,6 @@ export function PluginsConfig({
                 </>
               )}
             </ConfigSidebarList>
-            <ConfigListAction
-                active={addMode}
-                onClick={() => {
-                  filter.clear();
-                  setAddMode(true);
-                  setDiscovering(false);
-                  setActionError(null);
-                  setActionMessage(null);
-                }}
-              >
-                 {t("i18n.addPlugin")}
-            </ConfigListAction>
           </ConfigSidebar>
 
           <ConfigDetail>

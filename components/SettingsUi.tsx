@@ -251,12 +251,20 @@ export function ConfigSidebarItem({
   );
 }
 
-export function ConfigSidebarText({ className, ...props }: HTMLAttributes<HTMLSpanElement>) {
-  return (
+/** Keep secondary text outside the name used by phone navigation. */
+export function ConfigSidebarText({ className, summary, ...props }: HTMLAttributes<HTMLSpanElement> & { summary?: string }) {
+  const name = (
     <span
       {...props}
       className={["config-sidebar-text", className].filter(Boolean).join(" ")}
     />
+  );
+  if (!summary) return name;
+  return (
+    <span className="config-resource-copy">
+      {name}
+      <span className="config-resource-summary">{summary}</span>
+    </span>
   );
 }
 

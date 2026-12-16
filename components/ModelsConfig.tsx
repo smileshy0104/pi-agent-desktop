@@ -2469,6 +2469,7 @@ export function ModelsConfig({ onClose, embedded = false, cwd = null, onOpenMcp 
 
           {/* Left: tree */}
           <ConfigSidebar>
+            <ConfigListAction onClick={() => { setFilter(""); setPickerOpen(true); }}>{t("i18n.addProvider")}</ConfigListAction>
             <div className="models-service-filter">
               <input type="search" value={filter} placeholder={t("models.serviceFilter")} aria-label={t("models.serviceFilter")}
                 onChange={event => setFilter(event.target.value)}
@@ -2500,7 +2501,7 @@ export function ModelsConfig({ onClose, embedded = false, cwd = null, onOpenMcp 
                     onClick={() => { setFilter(""); setSelection({ type: "oauth", providerId: p.id }); }}
                   >
                     <ProviderIcon id={p.id} size={16} />
-                    <ConfigSidebarText className="is-grow">{p.name}</ConfigSidebarText>
+                    <ConfigSidebarText className="is-grow" summary="OAuth">{p.name}</ConfigSidebarText>
                     {scopeBadge(p.id)}
                   </ConfigSidebarItem>
                 );
@@ -2516,7 +2517,7 @@ export function ModelsConfig({ onClose, embedded = false, cwd = null, onOpenMcp 
                     onClick={() => { setFilter(""); setSelection({ type: "apikey", providerId: p.id }); }}
                   >
                     <ProviderIcon id={p.id} size={16} />
-                    <ConfigSidebarText className="is-grow">{p.displayName}</ConfigSidebarText>
+                    <ConfigSidebarText className="is-grow" summary="API Key">{p.displayName}</ConfigSidebarText>
                     {scopeBadge(p.id)}
                   </ConfigSidebarItem>
                 );
@@ -2546,7 +2547,7 @@ export function ModelsConfig({ onClose, embedded = false, cwd = null, onOpenMcp 
                         <line x1="20" y1="9" x2="23" y2="9" /><line x1="20" y1="14" x2="23" y2="14" />
                         <line x1="1" y1="9" x2="4" y2="9" /><line x1="1" y1="14" x2="4" y2="14" />
                       </svg>
-                      <ConfigSidebarText className="is-grow">
+                      <ConfigSidebarText className="is-grow" summary={pData.api}>
                         {customProviderLabel(pName, pData)}
                       </ConfigSidebarText>
                       {scopeBadge(pName)}
@@ -2581,7 +2582,7 @@ export function ModelsConfig({ onClose, embedded = false, cwd = null, onOpenMcp 
                           }}
                           {...modelDragProps(pName, i, m.id)}
                         >
-                          <ConfigSidebarText className="is-grow" style={{ color: m.id ? "var(--text-muted)" : "var(--text-dim)" }}>
+                          <ConfigSidebarText className="is-grow" summary={m.name !== m.id ? m.name : undefined} style={{ color: m.id ? "var(--text-muted)" : "var(--text-dim)" }}>
                              {m.id || t("i18n.newModel")}
                           </ConfigSidebarText>
                           {m.reasoning && <span className="model-capability" title={t("models.reasoning")} aria-label={t("models.reasoning")} role="img">
@@ -2639,9 +2640,6 @@ export function ModelsConfig({ onClose, embedded = false, cwd = null, onOpenMcp 
                 </>
               )}
             </ConfigSidebarList>
-
-            {/* Add provider */}
-            <ConfigListAction onClick={() => { setFilter(""); setPickerOpen(true); }}>{t("i18n.addProvider")}</ConfigListAction>
           </ConfigSidebar>
 
           {/* Right: detail */}

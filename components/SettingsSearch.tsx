@@ -20,14 +20,14 @@ const topics: [SettingsSection, string, string, string?][] = [
   ["general", "settings.chatContentWidth", "#settings-chat-content-width"],
   ["general", "settings.chatContentFontSize", "#settings-chat-content-font-size", "settingsSearch.size"],
   ["general", "settings.thinkingExpandedDefault", "[data-topic=thinking]"],
-  ["general", "settings.completionSound", "[data-topic=sound]"],
+  ["general", "settings.completionSound", "[data-topic=sound]", "settingsSearch.notifications"],
   ["general", "settings.quoteSelection", "[data-topic=quote]"],
   ["general", "settings.enterSendMode", ".settings-send-mode-options"],
   ["general", "appSettings.diffViewMode", "[data-topic=diff]"],
   ["general", "appSettings.processThinking", "[data-topic=process]"],
   ["general", "settings.chats", "#settings-chats-model"],
   ["general", "settings.chatsInstructions", "#settings-chats-instructions"],
-  ["general", "settings.chatsTools", "#settings-chats-tools"],
+  ["general", "settings.chatsTools", "#settings-chats-tools", "settingsSearch.permissions"],
   ["general", "networkProxy.title", ".network-proxy-section", "settingsSearch.proxy"],
   ["general", "settings.terminal", ".settings-terminal-section"],
   ["general", "relay.title", ".relay-section"],
@@ -40,7 +40,7 @@ const topics: [SettingsSection, string, string, string?][] = [
   ["appearance", "appSettings.customCss", "[data-topic=css]", "settingsSearch.css"],
 ];
 
-interface SectionItem { id: SettingsSection; label: string; requiresProject: boolean }
+interface SectionItem { id: SettingsSection; label: string; requiresProject: boolean; resourceTitle?: string }
 
 export function SettingsSearch({ sections, hasProject, onNavigate }: {
   sections: SectionItem[];
@@ -54,7 +54,7 @@ export function SettingsSearch({ sections, hasProject, onNavigate }: {
   if (term) {
     for (const item of sections) {
       if (item.requiresProject && !hasProject) continue;
-      if (item.label.toLowerCase().includes(term) || (item.id === "models" && /^(api|api key|oauth)$/i.test(term))) {
+      if (item.label.toLowerCase().includes(term) || item.resourceTitle?.toLowerCase().includes(term) || (item.id === "models" && /^(api|api key|oauth)$/i.test(term))) {
         results.set(item.label, { section: item.id });
       }
     }

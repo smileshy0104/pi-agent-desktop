@@ -516,6 +516,9 @@ export function AgentsConfig({
       </div>
       <ConfigSplitView>
         <ConfigSidebar>
+          <ConfigListAction active={creating} onClick={beginCreate}>
+            {t("agents.new")}
+          </ConfigListAction>
           <ConfigListFilter {...filter.input} label={t("configFilter.agents")}
             empty={filter.active && !loading && profiles.length > 0 && !matchingProfiles.length} />
           <ConfigSidebarList>
@@ -544,7 +547,9 @@ export function AgentsConfig({
                           onClick={() => selectProfile(profile)}
                         >
                           <ConfigStatusDot active={profile.enabled} />
-                          <ConfigSidebarText className={`is-grow${profile.enabled ? "" : " is-muted"}`}>{profile.displayName}</ConfigSidebarText>
+                          <ConfigSidebarText className={`is-grow${profile.enabled ? "" : " is-muted"}`} summary={profile.description}>
+                            {profile.displayName}
+                          </ConfigSidebarText>
                           {overridden && <span className="agents-overridden-label">{t("agents.overridden")}</span>}
                           {!overridden && !profile.enabled && <span className="config-row-badge">{t("i18n.disabled")}</span>}
                         </ConfigSidebarItem>
@@ -554,12 +559,6 @@ export function AgentsConfig({
                 );
               })}
           </ConfigSidebarList>
-          <ConfigListAction
-                active={creating}
-                onClick={beginCreate}
-              >
-                {t("agents.new")}
-          </ConfigListAction>
         </ConfigSidebar>
 
         <ConfigDetail>
