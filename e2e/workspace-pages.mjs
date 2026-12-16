@@ -20,8 +20,8 @@ const runs=['failed','succeeded','skipped'].map((status,i)=>({runId:`run-${i}`,t
   error:i===0?'Service unavailable':undefined}));
 const daily={id:'daily',name:'Morning review',prompt:'Review the changelog.',schedule:{kind:'cron',expr:'0 9 * * *',timezone:'UTC'},
   enabled:true,toolPreset:'read-only',maxDurationMin:20,cwd:'/projects/studio',nextRunAt:iso(3600000),lastRun:runs[0],unreadRuns:2};
-const artifacts=['Release notes','Design preview'].map((title,i)=>({title,identifier:`note-${i}`,kind:'artifact',type:i?'html':'markdown',
-  cwd:'/projects/studio',sessionId:`s-${i}`,sessionTitle:'Workspace review',updated:iso(-360000),favorite:!i,versionCount:1,activeContent:Boolean(i)}));
+const artifacts=['Release notes','Design preview','Roadmap','Usage report'].map((title,i)=>({title,identifier:`note-${i}`,kind:'artifact',type:i===1?'html':'markdown',
+  cwd:'/projects/studio',sessionId:`s-${i}`,sessionTitle:'Workspace review',updated:iso(-360000),favorite:!i,versionCount:1,activeContent:i===1}));
 const browser=await chromium.launch({channel:process.env.E2E_BROWSER_CHANNEL});
 try {
   for(const [width,theme,locale] of [[1280,'light','zh-CN'],[390,'dark','en'],[320,'dark','zh-TW']]) {
@@ -30,7 +30,7 @@ try {
     const errors=[],writes=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(({theme,locale})=>{localStorage.setItem('pi-theme',theme);localStorage.setItem('pi-locale',locale);},{theme,locale});
-    let refresh=false, older=0, release;
+    let refresh=false, older=0, release, enabled=true, starred=false, historyRequests=0;
     const delay=new Promise(resolve=>{release=resolve;});
     await page.route('**/*',async route=>{
       const req=route.request(), url=new URL(req.url()), path=url.pathname;
@@ -41,10 +41,18 @@ try {
       if(path==='/fixture.js')return route.fulfill({contentType:'text/javascript',body:js});
       if(path==='/api/agent/tasks')return route.fulfill({json:{tasks:snapshots}});
       if(path==='/api/scheduled-tasks/events')return route.fulfill({status:204});
+      if(path==='/api/scheduled-tasks/daily' && req.method()==='PATCH'){
+        enabled=req.postDataJSON().enabled;
+        return route.fulfill({json:{task:{...daily,enabled}}});
+      }
+      if(path==='/api/scheduled-tasks/daily/run' && req.method()==='POST')return route.fulfill({status:409,json:{error:'Fixture busy'}});
       if(path==='/api/scheduled-tasks')return route.fulfill({json:{scheduler:{owner:true},tasks:[
-        {...daily,unreadRuns:refresh?1:2},{...daily,id:'weekly',name:'Weekly report',lastRun:null,enabled:false,nextRunAt:null,unreadRuns:0},
+        {...daily,enabled,unreadRuns:refresh?1:2},
+        {...daily,id:'weekly',name:'Weekly report',lastRun:null,toolPreset:'default',enabled:false,nextRunAt:null,unreadRuns:0},
+        {...daily,id:'audit',name:'Dependency audit',schedule:{kind:'manual'},lastRun:{...runs[1],status:'running'},nextRunAt:null,unreadRuns:0},
       ]}});
       if(path.endsWith('/runs')){
+        historyRequests++;
         if(url.searchParams.has('before')){
           if(++older===1)return route.fulfill({status:503,json:{error:'Try again'}});
           await delay;
@@ -52,11 +60,16 @@ try {
         }
         return route.fulfill({json:{runs:refresh?[runs[1]]:runs,hasMore:!refresh}});
       }
-      if(path==='/api/artifacts')return route.fulfill({json:{artifacts:artifacts.filter(a=>a.title.includes(url.searchParams.get('q'))),truncated:true}});
+      if(path==='/api/artifacts/favorite' && req.method()==='PUT'){
+        const body=req.postDataJSON();
+        if(body.identifier==='note-1' && body.sessionId==='s-1' && body.kind==='artifact')starred=body.favorite;
+        return route.fulfill({json:{}});
+      }
+      if(path==='/api/artifacts')return route.fulfill({json:{artifacts:artifacts.filter(a=>a.title.includes(url.searchParams.get('q'))).map(a=>a.identifier==='note-1'?{...a,favorite:starred}:a),truncated:false}});
       if(path==='/api/artifacts/item'){
         const a=artifacts.find(item=>item.identifier===url.searchParams.get('identifier'));
         return route.fulfill({json:{versions:[{...a,entryId:'abc',timestamp:a.updated,onActiveBranch:true,complete:true,lang:'',
-          content:a.activeContent?'<script>document.title="Not executed"</script>':'# Release notes\n\nVersion 1.0'}]}});
+          content:a.activeContent?'<h1>Design preview</h1><script>document.title="Not executed"</script>':`# ${a.title}\n\nVersion 1.0\n\nWorkspace review`}]}});
       }
       return route.fulfill({json:{}});
     });
@@ -82,6 +95,29 @@ try {
       await page.locator('.tasks-card--attention').click();
       assert.equal(await page.evaluate(()=>window.opened),'0');
       await page.goto(base+'?scheduled');
+      const cards=page.locator('.automation-card');
+      const first=cards.first();
+      await cards.nth(2).waitFor();
+      await shot('automation');
+      assert.equal(historyRequests,0,'list uses only the latest run per task');
+      assert.equal(await cards.nth(2).getByRole('switch').count(),0);
+      assert.ok(await cards.nth(2).locator('.automation-run').isDisabled());
+      await cards.nth(1).locator('.automation-run').click();
+      await page.locator('.scheduled-facts').waitFor();
+      assert.deepEqual(writes,[],'a writable task opens its details, not a run');
+      await page.locator('.scheduled-back').click();
+      await first.locator('.automation-history').click();
+      await first.locator('.scheduled-run--failed').waitFor();
+      await first.locator('.automation-history').click();
+      await first.locator('.scheduled-runs').waitFor({state:'detached'});
+      await first.getByRole('switch').click();
+      await first.locator('[role=switch][aria-checked=false]:enabled').waitFor();
+      assert.equal(enabled,false);
+      await first.getByRole('switch').click();
+      await first.locator('[role=switch][aria-checked=true]:enabled').waitFor();
+      await first.locator('.automation-run').click();
+      await page.getByText('Fixture busy').waitFor();
+      assert.deepEqual(writes.splice(0),['/api/scheduled-tasks/daily','/api/scheduled-tasks/daily','/api/scheduled-tasks/daily/run']);
       await input.fill('morning');
       await choose(1,'status-menu');
       await input.press('Escape');
@@ -105,10 +141,27 @@ try {
       assert.deepEqual(await page.locator('.scheduled-run').evaluateAll(rows=>rows.map(r=>r.className)),['scheduled-run scheduled-run--succeeded']);
       await page.goto(base+'?artifacts');
       const rows=page.locator('.artifacts-item');
+      const stars=page.locator('.artifacts-card-star');
+      await rows.nth(3).waitFor();
+      await page.locator('.artifacts-thumb-text').first().waitFor();
+      await shot('gallery');
+      assert.equal(await page.locator('iframe').count(),0);
+      const columns=await page.locator('.artifacts-list').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
+      assert.ok(width>640 ? columns>1 : columns===1);
+      await stars.nth(1).click();
+      await page.locator('.artifacts-card-star[aria-pressed=true]').nth(1).waitFor();
+      assert.equal(starred,true);
+      assert.equal(await page.locator('.artifacts-view.has-selection').count(),0);
+      await stars.nth(1).click();
+      await page.locator('.artifacts-card-star[aria-pressed=false]:enabled').first().waitFor();
+      assert.equal(starred,false);
+      assert.deepEqual(writes.splice(0),['/api/artifacts/favorite','/api/artifacts/favorite']);
       await rows.nth(1).click();
       await page.locator('.artifacts-detail-body').getByText(/Not executed/).first().waitFor({state:'attached'});
       assert.equal(await page.locator('iframe').count(),0,'scripted HTML stays in source');
-      if(width<640)await page.locator('.artifacts-back').click();
+      await page.locator('.artifacts-back').click();
+      assert.ok(await rows.nth(1).evaluate(el=>el===document.activeElement),'return focus to the previewed card');
+      if(width>640)await rows.nth(1).click();
       await page.locator('.artifacts-favorite-filter').click();
       assert.equal(await rows.count(),1);
       if(width>640)await page.locator('.artifacts-outside').waitFor();
