@@ -1,8 +1,7 @@
 use std::env;
 
 use tauri::{
-    webview::NewWindowResponse, Manager, Url, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder,
+    webview::NewWindowResponse, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
 
 use super::webview_recovery;

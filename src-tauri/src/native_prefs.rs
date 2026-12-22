@@ -19,8 +19,8 @@ const DARK_WINDOW_BG: Color = Color(28, 28, 30, 255);
 /// user's light/dark/system choice even when the local server port changes.
 #[tauri::command]
 pub fn set_ui_theme(app: tauri::AppHandle, theme: String) -> Result<(), String> {
-    let theme = normalize_theme(&theme)
-        .ok_or_else(|| "theme must be light, dark or auto".to_string())?;
+    let theme =
+        normalize_theme(&theme).ok_or_else(|| "theme must be light, dark or auto".to_string())?;
     apply_window_theme(&app, theme);
     write_ui_prefs_theme(&app, theme)
 }
@@ -322,21 +322,8 @@ pub fn apply_window_theme(app: &AppHandle, theme: &str) {
     // opaque native background would hide the vibrancy.
     #[cfg(not(target_os = "macos"))]
     if !is_wayland() {
-        let _ = window.set_background_color(native_theme(theme).map(|_| theme_background_color(theme)));
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn system_is_a_stored_preference_but_not_a_window_override() {
-        assert_eq!(normalize_theme("auto"), Some("auto"));
-        assert_eq!(normalize_theme("invalid"), None);
-        assert_eq!(native_theme("auto"), None);
-        assert_eq!(native_theme("light"), Some(Theme::Light));
-        assert_eq!(native_theme("dark"), Some(Theme::Dark));
+        let _ =
+            window.set_background_color(native_theme(theme).map(|_| theme_background_color(theme)));
     }
 }
 
@@ -353,4 +340,18 @@ pub fn same_origin(candidate: &Url, app_url: &Url) -> bool {
     candidate.scheme() == app_url.scheme()
         && candidate.host_str() == app_url.host_str()
         && candidate.port_or_known_default() == app_url.port_or_known_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn system_is_a_stored_preference_but_not_a_window_override() {
+        assert_eq!(normalize_theme("auto"), Some("auto"));
+        assert_eq!(normalize_theme("invalid"), None);
+        assert_eq!(native_theme("auto"), None);
+        assert_eq!(native_theme("light"), Some(Theme::Light));
+        assert_eq!(native_theme("dark"), Some(Theme::Dark));
+    }
 }
