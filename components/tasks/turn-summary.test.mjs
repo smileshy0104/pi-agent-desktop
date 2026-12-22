@@ -19,7 +19,7 @@ test("the last turn alone owns cost, time, results and distinct paths", () => {
       call("4", "not-run.ts"), call("5", "read.ts", "read"), call("old", "missing.ts")),
     result("1"), result("2"), result("3", true), result("5"), final,
   ]);
-  assert.deepEqual(summary, { id: "10", reason: "stop", files: [{ filePath: "/work/a.ts" }], elapsed: 3200,
+  assert.deepEqual(summary, { id: "10", changes: new Map(), reason: "stop", files: [{ filePath: "/work/a.ts" }], elapsed: 3200,
     cost: 0.25, executed: 4, failed: 1, missing: 2, reports: [] });
 });
 
@@ -46,7 +46,7 @@ test("test reports require a matched runner and coherent final counts, not comma
     bash('c', 'node --test'), bash('d', 'npm test && echo ok'), bash('e', 'npm test')),
     output('a', footer + '\n\nCommand exited with code 1'), output('b'), output('c', footer.replace('tests 4', 'tests 40')),
     output('d'), result('e'), final]);
-  assert.deepEqual(reports, [{ id:'a', total:4, passed:2, failed:1, skipped:1, cancelled:0, error:true }]);
+  assert.deepEqual(reports, [{ id:'a', runner:'Node', total:4, passed:2, failed:1, skipped:1, cancelled:0, error:true }]);
 });
 
 test("history keeps completed turns through a follow-up without reusing old results or counting a partial page", () => {
@@ -77,4 +77,43 @@ test("review wraps in first-write order and skips checked files and the current 
   assert.equal(nextUnseen(paths, new Set(["b", "c"]), "a"), undefined);
   assert.equal(nextUnseen(paths, new Set(paths)), undefined);
   assert.equal(nextUnseen(paths, new Set(["a"])), "b");
+});
+
+test("review retains successful edits in order and isolates applied patch files", () => {
+  const write = { ...call("1", "a.ts", "write"), input: { path: "a.ts", content: "first" } };
+  const edit = { ...call("2", "a.ts"), input: { path: "a.ts", oldText: "first", newText: "second" } };
+  const patch = { ...call("3", "", "apply_patch"), input: {} };
+  const preview = { files: [
+    { filePath: "a.ts", diff: "-1 second\n+1 third" },
+    { filePath: "b.ts", diff: "+1 unrelated" },
+  ] };
+  const { changes } = summarize([user, assistant(write, edit, patch, call("4", "bad.ts")), result("1"), result("2"),
+    { ...result("3"), details: { preview, result: { appliedFiles: ["/work/a.ts"] } } }, result("4", true), final]);
+  assert.deepEqual([...changes.keys()], ["/work/a.ts"]);
+  const records = changes.get("/work/a.ts");
+  assert.deepEqual(records.slice(0, 2), [{ kind: "write", content: "first" }, { kind: "edit", before: "first", after: "second" }]);
+  assert.equal(records[2].file.rows[0].right.text, "third");
+  assert.equal(records.length, 3);
+});
+
+test("test attempts keep runner labels and reject mixed, truncated or inconsistent results", () => {
+  const go = ["start", "run", "pass", "pass"].map((Action, i) => JSON.stringify({
+    Action, Package: "pkg", Test: i === 1 || i === 2 ? "TestOne" : undefined,
+  })).join("\n");
+  const rust = "running 1 test\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s";
+  const cases = [
+    ["npx jest", "Tests: 1 failed, 2 passed, 3 total\nSnapshots: 0 total\nTime: 0.3s"],
+    ["npx jest", "Tests: 3 passed, 3 total\nSnapshots: 0 total\nTime: 0.3s"],
+    ["pnpm test", " Tests  2 passed | 1 skipped (3)\n Start at  10:00:00\n Duration  1s (transform 34ms)"],
+    ["python -m pytest", "=== 5 passed, 1 skipped in 0.33s ==="],
+    ["go test -json ./...", go], ["cargo test", rust + "\n" + rust],
+    ["go test -json ./...", go.slice(0, go.lastIndexOf("\n"))], ["cargo test", rust + "\nrunning 2 tests"],
+    ["jest", "Tests: 3 passed, 2 total\nSnapshots: 0 total\nTime: 1s"], ["pytest | cat", "3 passed in 1s"],
+  ];
+  const calls = cases.map(([command], i) => ({ ...call(String(i), "", "bash"), input: { command } }));
+  const results = cases.map(([, text], i) => ({ ...result(String(i)), toolName: "bash", content: [{ type: "text", text }] }));
+  const { reports } = summarize([user, assistant(...calls), ...results, final]);
+  assert.deepEqual(reports.map(r => [r.runner, r.total, r.error]), [
+    ["Jest", 3, true], ["Jest", 3, false], ["Vitest", 3, false], ["pytest", 6, false], ["Go", 1, false], ["Rust", 2, false],
+  ]);
 });

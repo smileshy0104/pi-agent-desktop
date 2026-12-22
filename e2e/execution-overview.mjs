@@ -73,7 +73,7 @@ try {
     let review = false;
     const followUp = [
       {role:'user', content:'继续修改登录模块。',timestamp:startedAt+9000},
-      {...reviewHistory[1],content:[reviewHistory[1].content[0]]},
+      {...reviewHistory[1],content:[{...reviewHistory[1].content[0],input:{path:'auth.ts',content:'export const ok = 2;'}}]},
       reviewHistory[2],
       {...reviewHistory.at(-1),timestamp:startedAt+9500,content:[{type:'text',text:'已完成第二轮修改。'}]},
     ];
@@ -231,7 +231,11 @@ try {
     } else await summary.getByRole('button',{name:'审查文件'}).click();
     const bar = page.locator('.turn-review-bar');
     await bar.getByText('auth.ts',{exact:true}).waitFor();
-    await page.locator('.file-diff-view').waitFor();
+    const recorded = bar.locator('.review-recorded pre');
+    const workspaceDiff = bar.getByRole('button',{name:'工作区差异',exact:true});
+    await recorded.first().waitFor();
+    assert.deepEqual(await recorded.allTextContents(),['export const ok = true;', 'export const ok = true;']);
+    assert.equal(await bar.locator('.file-diff-view').count(),0);
     if (width > 640) {
       assert.equal(await separator.getAttribute('aria-valuenow'),String(Math.round(width * .42)));
       await page.screenshot({path:`${out}/split-review-${theme}.png`,animations:'disabled'});
@@ -245,6 +249,8 @@ try {
     const testFile = bar.getByRole('article',{name:'auth.test.ts'});
     assert.equal(await bar.locator('article').count(),2);
     assert.ok(await testFile.evaluate(el=>el===document.activeElement));
+    await workspaceDiff.click();
+    await bar.locator('.file-diff-view').waitFor();
     await testFile.getByText('暂无可显示的 Git 差异。').waitFor();
     await testFile.getByText('auth.test.ts',{exact:true}).click();
     await page.locator('.file-viewer-shell').getByText('auth.test.ts',{exact:true}).waitFor();
@@ -351,6 +357,9 @@ try {
     await page.screenshot({path:`${out}/history-${width}-${theme}.png`,animations:'disabled'});
     // Both turns wrote auth.ts. Switching review must not duplicate the bar or checks.
     await firstCard.getByRole('button',{name:'审查文件'}).click();
+    await recorded.first().waitFor();
+    assert.equal(await recorded.first().textContent(),'export const ok = true;');
+    await workspaceDiff.click();
     await testFile.getByText('已不存在').waitFor();
     await testFile.locator('.file-diff-view').waitFor();
     assert.equal(await bar.locator('.file-diff-view').count(),2);
@@ -360,6 +369,7 @@ try {
     await page.locator('.right-panel-close-button').click();
     await secondCard.getByRole('button',{name:'审查文件'}).click();
     await bar.getByText('已查看 0 / 1 个文件').waitFor();
+    assert.equal(await recorded.textContent(),'export const ok = 2;');
     assert.equal(await bar.count(),1);
     await page.locator('.right-panel-close-button').click();
     await firstCard.getByText('已查看 1 / 2 个文件').waitFor();
@@ -369,6 +379,11 @@ try {
     await page.goto(base+'/?session=root');
     await secondCard.getByText('$0.04').waitFor();
     await firstCard.getByText('23 / 24').waitFor();
+    await page.route('**/api/project-trust**', route => route.fulfill({json:{requiresTrust:true,trusted:false,decision:null,inherited:false}}));
+    await page.reload();
+    const restricted = page.getByRole('button',{name:'受限模式',exact:true});
+    await restricted.first().waitFor();
+    assert.equal(await restricted.count(),1);
     assert.deepEqual(errors,[]);
     console.log('PASS',width,theme);
     await page.close();

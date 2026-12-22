@@ -90,14 +90,14 @@ export function TurnSummary({ summary, review, cwd, openRef, reviewing, onReview
       {latest && showReports && (
         <div className="turn-test-reports">
           {reports.map((report, i) => (
-            <p key={report.id}>Node #{i + 1} · {t("review.reportCounts", { passed: report.passed, failed: report.failed, skipped: report.skipped, cancelled: report.cancelled })}
+            <p key={report.id}>{report.runner} #{i + 1} · {t("review.reportCounts", { passed: report.passed, failed: report.failed, skipped: report.skipped, cancelled: report.cancelled })}
               {report.error && <strong> · {t("review.commandError")}</strong>}
             </p>
           ))}
         </div>
       )}
       {reviewing && review.slot && paths.includes(active) && createPortal(
-        <ReviewFiles files={files} cwd={cwd} review={review} seen={seen} progress={progress}
+        <ReviewFiles files={files} changes={summary.changes} cwd={cwd} review={review} seen={seen} progress={progress}
           active={active} next={next} onNext={setActive} onToggle={toggle} />,
         review.slot,
       )}

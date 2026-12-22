@@ -5,7 +5,7 @@ import { useFileContextMenu } from "@/hooks/useFileContextMenu";
 import type { GitFileDiffResponse } from "@/lib/git-types";
 import { useI18n } from "@/hooks/useI18n";
 import { getFileName, getRelativeFilePath } from "@/lib/file-paths";
-import type { WrittenFile } from "@/lib/turn-written-files";
+import type { RecordedChange, WrittenFile } from "@/lib/turn-written-files";
 import { getFileIcon } from "../FileIcons";
 import { DiffView, loadGitDiff } from "../FileViewer";
 import { ChangeTotals } from "../TurnWrittenFiles";
@@ -41,7 +41,32 @@ const ReviewPatch = memo(function ReviewPatch({ cwd, path }: { cwd: string; path
   );
 });
 
+const TurnChanges = memo(function TurnChanges({ changes }: { changes?: RecordedChange[] }) {
+  const { t } = useI18n();
+  return (
+    <div className="review-patch review-recorded">
+      {!changes?.length && <p>{t("review.noRecord")}</p>}
+      {changes?.map((change, index) => {
+        if (change.kind === "patch") return <DiffView key={index} patch={change.file} />;
+        if (change.kind === "write") return (
+          <div key={index}>
+            <p>{t("review.written")}</p>
+            <pre>{change.content || t("review.emptyFile")}</pre>
+          </div>
+        );
+        return (
+          <div key={index}>
+            <p>{t("review.before")}</p><pre>{change.before}</pre>
+            <p>{t("review.after")}</p><pre>{change.after}</pre>
+          </div>
+        );
+      })}
+    </div>
+  );
+});
+
 interface Props {
+  changes: ReadonlyMap<string, RecordedChange[]>;
   files: WrittenFile[];
   cwd: string;
   review: ReviewTarget;
@@ -53,8 +78,9 @@ interface Props {
   onToggle: (path: string) => void;
 }
 
-export default function ReviewFiles({ files, cwd, review, seen, progress, active, next, onNext, onToggle }: Props) {
+export default function ReviewFiles({ files, changes, cwd, review, seen, progress, active, next, onNext, onToggle }: Props) {
   const { t } = useI18n();
+  const [workspace, setWorkspace] = useState(false);
   const showFileMenu = useFileContextMenu(review.openDiff);
   const current = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -68,7 +94,11 @@ export default function ReviewFiles({ files, cwd, review, seen, progress, active
       <header>
         <strong role="status">{progress}</strong>
         <ChangeTotals files={files} />
-        <p>{t("review.workspaceHint")} {t("execution.lineHint")}</p>
+        <div className="task-seg is-small">
+          <button type="button" aria-pressed={!workspace} onClick={() => setWorkspace(false)}>{t("review.recorded")}</button>
+          <button type="button" aria-pressed={workspace} onClick={() => setWorkspace(true)}>{t("review.workspace")}</button>
+        </div>
+        <p>{workspace && t("review.workspaceHint")} {t("execution.lineHint")}</p>
       </header>
       <div className="review-scroll">
         {files.map(file => {
@@ -86,7 +116,8 @@ export default function ReviewFiles({ files, cwd, review, seen, progress, active
                   {t(seen.has(path) ? "review.unmark" : "review.mark")}
                 </button>
               </header>
-              <ReviewPatch key={review.refreshKey} cwd={cwd} path={path} />
+              {workspace ? <ReviewPatch key={review.refreshKey} cwd={cwd} path={path} />
+                : <TurnChanges changes={changes.get(path)} />}
             </article>
           );
         })}

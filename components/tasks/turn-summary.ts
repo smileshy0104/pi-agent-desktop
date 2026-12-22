@@ -1,21 +1,13 @@
 import type { AgentMessage, ToolCallContent, ToolResultMessage } from "@/lib/types";
-import { extractTurnWrittenFiles } from "@/lib/turn-written-files";
+import { extractTurnWrittenFiles, type RecordedChange } from "@/lib/turn-written-files";
 import { executionDetails } from "./execution";
+import { qualityCheck } from "./quality-checks";
 
-// Only a complete Node test-runner footer from a matching command is evidence.
-// Keep attempts separate: a retry may run the same tests again.
+// Keep retries separate. Only a matched test command with coherent counts is a report.
 function testReport(block: ToolCallContent, result?: ToolResultMessage) {
-  const command = block.input?.command;
-  if (block.toolName !== "bash" || !result || (result.toolName && result.toolName !== "bash")
-    || typeof command !== "string" || !/^(?:node --test|npm (?:run )?test)(?: [\w./*:@=-]+)*$/.test(command.trim())) return [];
-  const text = result.content?.filter(part => part.type === "text").map(part => part.text).join("\n") ?? "";
-  const footer = text.slice(-2048).replace(/\r/g, "").trimEnd().match(
-    /(?:^|\n)# tests (\d+)\n# suites \d+\n# pass (\d+)\n# fail (\d+)\n# cancelled (\d+)\n# skipped (\d+)\n# todo (\d+)\n# duration_ms [\d.]+(?:\n+Command exited with code \d+)?$/,
-  );
-  if (!footer) return [];
-  const [total, passed, failed, cancelled, skipped, todo] = footer.slice(1).map(Number);
-  if (!Number.isSafeInteger(total) || passed + failed + cancelled + skipped + todo !== total) return [];
-  return [{ id: block.toolCallId, total, passed, failed, skipped: skipped + todo, cancelled, error: Boolean(result.isError) }];
+  const check = qualityCheck(block, result);
+  if (check?.kind !== "test" || !check.runner || !check.counts) return [];
+  return [{ id: check.id, runner: check.runner, ...check.counts, error: check.status === "failed" }];
 }
 
 /** Only summarize a settled, fully loaded turn. Neither a partial tool update nor
@@ -48,13 +40,15 @@ export function summarizeTurn(messages: readonly AgentMessage[], anchors: readon
   const elapsed = messages[first].role === "user" && start != null && final.timestamp != null
     && final.durationMs != null && final.durationMs >= 0 && final.timestamp >= start
     ? final.timestamp + final.durationMs - start : null;
+  const changes = new Map<string, RecordedChange[]>();
   return {
     id: entryIds[last], reason, executed, reports,
     failed: operations.filter(op => op.state === "failed").length,
     missing: operations.length - executed,
     elapsed: elapsed !== null && Number.isFinite(elapsed) ? elapsed : null,
     cost: Number.isFinite(cost) ? cost : null,
-    files: extractTurnWrittenFiles(blocks, results, cwd),
+    files: extractTurnWrittenFiles(blocks, results, cwd, changes),
+    changes,
   };
 }
 

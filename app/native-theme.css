@@ -12375,6 +12375,14 @@ html.dark .artifacts-thumb[data-tone="data"] { --tone: #4fc1d6; }
 .review-path svg { flex: none; }
 .review-patch { min-height: 48px; overflow-x: auto; }
 .review-patch p { padding: 12px; }
+.review-recorded { content-visibility: auto; contain-intrinsic-block-size: auto 120px; }
+.review-recorded pre {
+  margin: 0;
+  padding: 0 12px 12px;
+  font: var(--fs-caption)/1.55 var(--font-mono);
+  white-space: pre-wrap;
+  tab-size: 2;
+}
 .turn-review-bar .turn-files-stats { font-size: var(--fs-caption); }
 .review-scroll button[aria-pressed="true"] { color: var(--success) !important; }
 @media (max-width: 640px), (pointer: coarse) {
