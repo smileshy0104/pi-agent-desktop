@@ -58,14 +58,20 @@ try{
     const page=await browser.newPage({viewport:{width,height:820},colorScheme:theme,reducedMotion:'reduce'});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(theme=>{localStorage.setItem('pi-theme',theme);localStorage.setItem('pi-locale','en');},theme);
-    await page.goto(url);await page.locator('.settings-font-section').waitFor();
-    // Appearance offers colour mode only: no background washes, one flat neutral canvas.
+    await page.goto(url);
+    const compact = page.locator('[data-topic=compact] [role=switch]');
+    await compact.click();
+    await page.reload();
+    await page.locator('html[data-compact-chat]').waitFor();
+    await compact.click();
+    assert.equal(await page.locator('html').getAttribute('data-compact-chat'),null);
+    assert.equal(await page.locator('.settings-font-section').isVisible(),false);
+    // Appearance uses a flat canvas: no background washes, one flat neutral canvas.
     assert.equal(await page.locator('input[name="background"]').count(),0,'Background choices were removed');
     assert.equal(await page.locator('html').getAttribute('data-background'),null,'No background attribute is set');
     const canvas=await page.locator('.settings-dialog-surface').evaluate(el=>{const cs=getComputedStyle(el);return {image:cs.backgroundImage,color:cs.backgroundColor};});
     assert.equal(canvas.image,'none','The canvas must be a flat colour, not a gradient');
-    const [r,g,b]=canvas.color.match(/\d+(\.\d+)?/g).map(Number);
-    assert.ok(Math.max(r,g,b)-Math.min(r,g,b)<=3,`The canvas must be neutral, got ${canvas.color}`);
+    assert.equal(canvas.color,theme==='light'?'rgb(246, 247, 249)':'rgb(21, 23, 27)');
     await page.getByRole('radio',{name:theme==='light'?'Dark':'Light',exact:true}).locator('..').click();
     await page.waitForFunction(t=>document.documentElement.dataset.theme===t,theme==='light'?'dark':'light');
     await page.getByRole('radio',{name:theme==='light'?'Light':'Dark',exact:true}).locator('..').click();
@@ -117,5 +123,5 @@ try{
     await page.close();
   }
   await writeFile(out+'/results.json',JSON.stringify({themes:['light','dark'],widths:[1464,1280,1024,800,640,390,320]},null,2));
-  console.log('PASS: colour mode only, flat neutral canvas, light/dark, desktop and narrow widths');
+  console.log('PASS: compact spacing, colour mode, flat neutral canvas, light/dark, desktop and narrow widths');
 }finally{await browser.close();await new Promise(r=>server.close(r));}

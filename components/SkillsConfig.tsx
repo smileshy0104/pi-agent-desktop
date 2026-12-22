@@ -901,6 +901,7 @@ export function SkillsConfig({
               empty={filter.active && !loading && !error && skills.length > 0 && !matchingSkills.length}
               bulkPaused={filter.active && !loading && !error && matchingSkills.length > 0} />
             <ConfigSidebarList>
+            {saveError && <ConfigSidebarGroupStatus error={saveError} />}
               {loading ? (
                 <div className="config-sidebar-message">
                    {t("i18n.loading")}
@@ -962,6 +963,10 @@ export function SkillsConfig({
                       <ConfigSidebarItem
                         key={skill.filePath}
                         active={isSelected}
+                        action={<ConfigSwitch checked={!disabled} disabled={bulkBusy}
+                          loading={toggling.has(skill.filePath)}
+                          label={`${skill.name} · ${t(disabled ? "i18n.hiddenFromPrompt" : "i18n.visibleInPrompt")}`}
+                          onChange={() => void toggle(skill)} />}
                         onClick={() => {
                           setSelected(skill.filePath);
                           setAddMode(false);

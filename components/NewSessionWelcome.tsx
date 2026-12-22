@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { formatRelativeTime } from "@/lib/i18n/format";
 import type { RecentWork } from "./recent-work";
@@ -12,24 +11,8 @@ interface Props {
   isChat: boolean;
 }
 
-function greetingKey(hour: number): string {
-  if (hour < 5) return "welcome.evening";
-  if (hour < 12) return "welcome.morning";
-  if (hour < 18) return "welcome.afternoon";
-  return "welcome.evening";
-}
-
-/**
- * Empty new-session state above the centred composer: a greeting, where the
- * session will run. Carries no product branding
- * (the fork removed upstream's icon + name header on purpose).
- */
 export function NewSessionWelcome({ cwd, isChat }: Props) {
   const { t } = useI18n();
-  // The hour is read after mount so server and client render the same markup.
-  const [hour, setHour] = useState<number | null>(null);
-  useEffect(() => setHour(new Date().getHours()), []);
-
   const project = cwd?.split(/[\\/]/).filter(Boolean).pop();
 
   return (
@@ -40,9 +23,7 @@ export function NewSessionWelcome({ cwd, isChat }: Props) {
             d={`M2 62 C96 ${62 + i / 2} 128 ${12 + i * 3} 207 ${47 + i} S315 ${-48 + i * 5} 386 ${35 + i * 1.4} Q436 ${76 - i / 2} 518 62`} />
         ))}
       </svg>
-      <h1 className={`new-session-welcome-title${hour === null ? " is-pending" : ""}`}>
-        {t(greetingKey(hour ?? 12))}
-      </h1>
+      <h1 className="new-session-welcome-title">{t("welcome.title")}</h1>
       <p className="new-session-welcome-subtitle">
         {isChat || !project
           ? t("welcome.subtitleChat")

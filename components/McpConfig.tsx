@@ -1074,6 +1074,7 @@ export function McpConfigView({
             empty={filter.active && !matchingGroups.length}
             bulkPaused={filter.active && matchingGroups.length > 0} />}
           <ConfigSidebarList>
+            {actionError && <ConfigSidebarGroupStatus error={actionFailureText(actionError.failure, t)} />}
             {load.state === "loading" ? (
               <div className="config-sidebar-message">{t("i18n.loading")}</div>
             ) : load.state === "failed" ? (
@@ -1107,6 +1108,7 @@ export function McpConfigView({
                       controlsBusy={controlsBusy}
                       status={groupStatus?.scope === group.scope ? groupStatus : null}
                       onSelect={onSelect}
+                      onSwitch={onServerSwitch}
                       onGroupSwitch={onGroupSwitch}
                     />
                   );
@@ -1328,6 +1330,7 @@ function McpServerGroupList({
   controlsBusy,
   status,
   onSelect,
+  onSwitch,
   onGroupSwitch,
 }: {
   group: McpServerGroup;
@@ -1344,6 +1347,7 @@ function McpServerGroupList({
   controlsBusy: boolean;
   status: McpGroupStatus | null;
   onSelect: (key: string) => void;
+  onSwitch: (server: McpServerInfo, enabled: boolean) => void;
   onGroupSwitch: (scope: McpScope, servers: McpServerInfo[], enabled: boolean) => void;
 }) {
   const { t } = useI18n();
@@ -1385,13 +1389,18 @@ function McpServerGroupList({
             key={key}
             ref={selected === key ? selectedRowRef : undefined}
             active={selected === key}
+            action={<ConfigSwitch checked={server.enabled}
+              disabled={controlsBusy || block !== undefined || server.notAnObject === true || (!server.enabled && server.webPasswordField !== undefined)}
+              describedBy={block ? blockNoticeId : undefined} loading={busy === `switch:${key}`}
+              label={t(server.enabled ? "mcp.server.switchOff" : "mcp.server.switchOn", { name })}
+              onChange={enabled => onSwitch(server, enabled)} />}
             // The dot is aria-hidden, so the state is part of the row's name.
             aria-label={t("mcp.rowLabel", { name, state: t(mcpRowStateLabelKey(state, server.status)) })}
             onClick={() => onSelect(key)}
           >
             <ConfigStatusDot {...mcpStatusDot(tone)} />
             <ConfigSidebarText className={`is-grow${tone === "on" ? "" : " is-muted"}`}
-              summary={server.transport ? t(`mcp.transport.${server.transport}`) : undefined}>
+              summary={[!badgeKey && t(mcpRowStateLabelKey(state, server.status)), server.transport && t(`mcp.transport.${server.transport}`)].filter(Boolean).join(" · ")}>
               {name}
             </ConfigSidebarText>
             {badgeKey && <span className={`mcp-sidebar-badge is-${tone}`}>{t(badgeKey)}</span>}

@@ -51,12 +51,13 @@ test('overview prioritizes dialogs, excludes unrelated sessions and side chats, 
     answer:'Could not update the project.',summary:{reason:'stop',elapsed:2000,reports:[]}};
   const resultView = render(props);
   assert.match(resultView,/Check results/);
-  assert.match(resultView,/Could not update the project/);
+  assert.doesNotMatch(resultView,/Could not update the project/);
+  assert.match(resultView,/View response in chat/);
   assert.match(resultView,/Failed calls · 1/);
   assert.match(resultView,/No result: 1/);
   assert.match(resultView,/Tool calls · 3/);
   assert.match(resultView,/read × 2/);
   assert.match(resultView,/<details class="execution-history"><summary>/);
   assert.doesNotMatch(resultView,/private argument/);
-  assert.doesNotMatch(render({...props,busy:true}),/Could not update the project/);
+  assert.doesNotMatch(render({...props,busy:true}),/View response in chat/);
 });

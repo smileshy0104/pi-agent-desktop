@@ -306,6 +306,9 @@ const NO_LEGACY_UI_FLAGS: LegacySessionUiFlags = {
 };
 
 export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSession, initialSessionId, skipInitialProjectSelection, onInitialRestoreDone, refreshKey, onSessionDeleted, selectedCwd: selectedCwdProp, onCwdChange, onChatWorkspaceCwdChange, onProjectsChange, onBackgroundTaskDone, onRunningSessionIdsChange, onSessionsChange, recentCwd, onRecentWork, headerControls, onOpenTerminal, onOpenScheduled, scheduledOpen = false, onOpenArtifacts, artifactsOpen = false, onOpenTasks, onWaitingTasksChange, tasksOpen = false }: Props) {
+  // A workspace page covers the chat. Keep the live id for unread and expansion logic.
+  const pageOpen = tasksOpen || scheduledOpen || artifactsOpen;
+  const visibleSelectedSessionId = pageOpen ? null : selectedSessionId;
   const { t } = useI18n();
   const [allSessions, setAllSessions] = useState<SessionInfo[]>([]);
   const [chatWorkspaceCwd, setChatWorkspaceCwd] = useState<string | null>(null);
@@ -1637,7 +1640,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
         sessionsById={sessionsById}
         node={node}
         familySessions={[family.root, ...family.subagents]}
-        selectedSessionId={selectedSessionId}
+        selectedSessionId={visibleSelectedSessionId}
         runningSessionIds={runningSessionIds}
         waitingTaskIds={waitingTaskIds}
         unreadSessionIds={unreadSessionIds}
@@ -1736,7 +1739,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
       <div
         key={group.projectRoot}
         data-project-root={group.projectRoot}
-        className={`sidebar-project-tree-group${isCollapsed ? " is-collapsed" : ""}${isActive ? " is-active" : ""}${archived ? " is-archived" : ""}${draggedProject === group.projectRoot ? " is-dragging" : ""}${projectDrop?.root === group.projectRoot ? ` drop-${projectDrop.edge}` : ""}`}
+        className={`sidebar-project-tree-group${isCollapsed ? " is-collapsed" : ""}${isActive && !pageOpen ? " is-active" : ""}${archived ? " is-archived" : ""}${draggedProject === group.projectRoot ? " is-dragging" : ""}${projectDrop?.root === group.projectRoot ? ` drop-${projectDrop.edge}` : ""}`}
         onDragOver={(e) => {
           const source = draggedProjectRef.current;
           // Not a drop target: another project's band, the archive, the dragged project itself.
@@ -1891,7 +1894,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
                 key={node.session.id}
                 node={node}
                 familySessions={nodeFamily ? [nodeFamily.root, ...nodeFamily.subagents] : undefined}
-                selectedSessionId={selectedSessionId}
+                selectedSessionId={visibleSelectedSessionId}
                 runningSessionIds={runningSessionIds}
                 waitingTaskIds={waitingTaskIds}
                 unreadSessionIds={unreadSessionIds}
@@ -1943,7 +1946,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
                       sessionsById={sessionsById}
                       node={node}
                       familySessions={nodeFamily ? [nodeFamily.root, ...nodeFamily.subagents] : undefined}
-                      selectedSessionId={selectedSessionId}
+                      selectedSessionId={visibleSelectedSessionId}
                       runningSessionIds={runningSessionIds}
                       waitingTaskIds={waitingTaskIds}
                       unreadSessionIds={unreadSessionIds}
@@ -1983,7 +1986,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
             subtitle={projectName}
             archiveActions={sessionArchiveActions(family.root.id)}
             onFork={forkSession}
-            selectedSessionId={selectedSessionId}
+            selectedSessionId={visibleSelectedSessionId}
             runningSessionIds={runningSessionIds}
             waitingTaskIds={waitingTaskIds}
             unreadSessionIds={unreadSessionIds}
@@ -2147,7 +2150,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
           flexShrink: 0,
         }}
       >
-        {/* Window-chrome controls row: right-aligned (theme + collapse). On
+        {/* Workspace brand and collapse control. On
             macOS the native traffic lights share the row's 48px centre line. */}
         {headerControls && (
           <div className="sidebar-controls-row">

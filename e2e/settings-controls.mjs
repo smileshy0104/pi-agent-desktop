@@ -132,7 +132,7 @@ try {
       if(theme==='light')assert.equal(surfaces.expected,'rgb(255, 255, 255)');
       if(section==='general'||section==='appearance') {
         // Server-backed choices have no selection until their values arrive.
-        if(section==='general')await host.getByRole('radiogroup',{name:'Deliver steering messages'}).locator('[aria-checked="true"]').waitFor();
+        if(section==='general')await host.getByRole('radiogroup',{name:locale==='en'?'Deliver steering messages':'引导消息投递方式'}).locator('[aria-checked="true"]').waitFor();
         const groups = host.locator('.settings-language-options,.settings-theme-options,.settings-send-mode-options,.settings-choice-group');
         assert.ok(await groups.count()>0);
         for(const group of await groups.all()) await segments(page,group);
@@ -159,7 +159,8 @@ try {
         const add = host.locator('.config-list-action-button');
         assert.ok((await add.boundingBox()).y < (await list.boundingBox()).y, `${section}: add precedes rows`);
         assert.ok(await list.locator('.config-resource-summary').count()>0,section);
-        if (width<=640 && process.env.E2E_WORKSPACE_VISUAL==='1') {
+        assert.equal(await host.locator('.config-detail').isVisible(),false);
+        if (process.env.E2E_WORKSPACE_VISUAL==='1') {
           await page.mouse.move(0,0);
           await page.screenshot({path:`${out}/${theme}-${width}-${section}-list.png`,animations:'disabled'});
         }
@@ -180,8 +181,11 @@ try {
           }));
           assert.ok(targets.every(size=>size>=44),`${section}: detail touch targets ${targets}`);
           await page.locator('.settings-phone-back').click();
-          await host.locator('.config-split-view[data-pane="list"]').waitFor();
+        } else {
+          await host.locator('.settings-detail-back').click();
+          assert.ok(await rows.nth(1).evaluate(el=>document.activeElement===el));
         }
+        await host.locator('.config-split-view[data-pane="list"]').waitFor();
         await page.mouse.move(0,0);
         const selectedFill=await rows.nth(1).evaluate(el=>getComputedStyle(el).backgroundColor);
         await rows.nth(1).hover();
@@ -312,7 +316,12 @@ try {
       if(section==='skills')await sidebar.locator('.config-sidebar-message.is-error button').click();
       await rows.nth(2).waitFor();
       if(section!=='agents')await switches.first().waitFor();
-      if(section==='agents' && width===1280)await page.locator('.agents-system-prompt').fill('Unsaved draft');
+      if(section==='agents' && width===1280){
+        await rows.first().click();
+        await page.locator('.agents-system-prompt').fill('Unsaved draft');
+        await page.keyboard.press('Escape');
+        await input.waitFor();
+      }
       await input.fill(negative);
       await sidebar.locator('.config-filter-status').waitFor();
       assert.equal(await sidebar.locator('.config-sidebar-group-count').count(),0,section);
@@ -321,7 +330,7 @@ try {
       assert.deepEqual(await sidebar.locator('.config-sidebar-group-count').allTextContents(),['1']);
       assert.equal(await switches.count(),0,section+' cannot change a filtered group');
       const outside=page.locator('.config-detail .config-detail-stack.is-fill > .config-notice');
-      if(width===1280 && (section==='skills'||section==='agents'))await outside.waitFor();
+      if(width===1280 && (section==='skills'||section==='agents'))await outside.waitFor({state:'attached'});
       if(section==='plugins')await sidebar.locator('.plugin-marketplace-entry').waitFor();
       if(section==='skills'||section==='plugins')await sidebar.locator('.config-row-badge').waitFor();
       await input.dispatchEvent('keydown',{key:'Escape',isComposing:true});
@@ -334,15 +343,14 @@ try {
         await input.fill('helper');
         await rows.last().click();
         assert.equal(await prompt.inputValue(),'Unsaved draft');
+        await page.locator('.settings-detail-back').click();
         await input.fill(' '+term+' ');
       }
       await rows.last().click();
       assert.equal(await outside.count(),0);
-      if(width<640){
-        await page.locator('.config-split-view[data-pane="detail"]').waitFor();
-        await page.locator('.settings-phone-back').click();
-        await input.waitFor();
-      }
+      await page.locator('.config-split-view[data-pane="detail"]').waitFor();
+      await page.locator(width<=640?'.settings-phone-back':'.settings-detail-back').click();
+      await input.waitFor();
       assert.equal(await input.inputValue(),' '+term+' ');
       await input.press('Escape');
       assert.equal(await input.inputValue(),'');
@@ -353,6 +361,40 @@ try {
       assert.ok(await input.evaluate(el=>document.activeElement===el));
     }
     assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);assert.ok(catalogRequests<=1);
+    await page.close();
+  }
+  // Single-row switches never navigate, toggle another entry or submit the detail form.
+  for (const section of ['skills','agents','mcp','plugins']) {
+    const page=await browser.newPage({viewport:{width:1024,height:800}});
+    const changes=[];
+    const pkg={source:'npm:fixture',scope:'global',status:'loaded',disabled:false,filtered:false,counts,resources:[],version:'1.0'};
+    await page.route('**/api/**',async route=>{
+      const req=route.request(), path=new URL(req.url()).pathname;
+      if(req.method()==='GET'){
+        if(path==='/api/plugins')return route.fulfill({json:{...data[path],packages:[pkg]}});
+        return route.continue();
+      }
+      const body=req.postDataJSON();
+      changes.push(body);
+      const json=section==='agents'?{profile:{...profiles[0],enabled:false}}
+        :section==='plugins'?{...data[path],packages:[{...pkg,disabled:true}]}
+        :section==='mcp'?{...data[path],servers:mcpServers.map((s,i)=>i?s:{...s,enabled:false})}
+        :{success:true};
+      await route.fulfill({json});
+    });
+    await page.goto(base+'/?section='+section);
+    const rows=page.locator('.config-resource-row');
+    const name=await rows.first().locator('.config-sidebar-text').innerText();
+    const row=rows.filter({has:page.getByText(name,{exact:true})});
+    const toggle=row.getByRole('switch');
+    await toggle.click();
+    await row.locator('[role=switch][aria-checked=false]').waitFor();
+    assert.ok(await row.isVisible());
+    assert.equal(changes.length,1);
+    assert.equal(await page.locator('.config-detail').isVisible(),false);
+    if(section==='agents')assert.equal(changes[0].enabled,false);
+    if(section==='skills')assert.equal(changes[0].disableModelInvocation,true);
+    if(section==='plugins'||section==='mcp')assert.equal(changes[0].action,'disable');
     await page.close();
   }
   // Exercise the real model editor with local responses only. A filtered model must
@@ -421,7 +463,7 @@ try {
     assert.equal(await feedback.getAttribute('data-phase'),'success');
     await page.locator('.model-advanced-toggle').click();
     await page.locator('#model-advanced-settings').waitFor();
-    if (width <= 640) await page.locator('.settings-phone-back').click();
+    await page.locator(width<=640?'.settings-phone-back':'.settings-detail-back').click();
     assert.equal(await search.inputValue(),'');
     await page.locator('.config-sidebar-item').filter({hasText:'first-model'}).click();
     assert.equal(await id.inputValue(),'first-model');

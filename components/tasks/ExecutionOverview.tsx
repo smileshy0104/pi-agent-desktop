@@ -10,6 +10,7 @@ import { executionDetails, type Operation } from "./execution";
 import type { summarizeTurn } from "./turn-summary";
 import { extractTurnWrittenFiles } from "@/lib/turn-written-files";
 import { getFileName, getRelativeFilePath } from "@/lib/file-paths";
+import { ChangeTotals } from "../TurnWrittenFiles";
 import { getFileIcon } from "../FileIcons";
 
 export interface ExecutionTarget {
@@ -100,31 +101,13 @@ export const ExecutionOverview = memo(function ExecutionOverview({
   return (
     <section className="execution-overview" aria-label={t("execution.title")}>
       <header>
-        <h3>{session.name || session.firstMessage || t("appshell.untitledTask")}</h3>
+        {(!plan || waiting) && <h3>{session.name || session.firstMessage || t("appshell.untitledTask")}</h3>}
         <div className="execution-activity" data-state={waiting ? "waiting" : active ? "running" : "idle"} role="status">
           {activity}
         </div>
         {active && observedStart != null && <Elapsed start={observedStart} />}
         {waiting && <button type="button" className="native-button" onClick={onReturn}>{t("execution.return")}</button>}
       </header>
-      {settled && (answer || report || summary.elapsed != null) && (
-        <section className="execution-result">
-          <h4>{t("execution.result")}
-            {summary.elapsed != null && <span>{summary.elapsed < 1000 ? `${summary.elapsed} ms` : formatStepSeconds(Math.round(summary.elapsed / 1000))}</span>}
-          </h4>
-          {answer && <p dir="auto">{answer.slice(0, 400)}{answer.length > 400 && "…"}</p>}
-          {report && <small>{t("review.reportCounts", {
-            passed: report.passed, failed: report.failed, skipped: report.skipped, cancelled: report.cancelled,
-          })}{report.error && ` · ${t("review.commandError")}`}</small>}
-          {answer && <button type="button" className="native-button" onClick={onShowAnswer}>{t("execution.showAnswer")}</button>}
-        </section>
-      )}
-      {(failures.length > 0 || missing > 0) && (
-        <section className="execution-issues">
-          {failures.length > 0 && <h4>{t("review.failures")} · {failures.length} <span>{[...new Set(failures.map(op => op.name))].join(", ")}</span></h4>}
-          {missing > 0 && <small>{t("review.missing", { count: missing })}</small>}
-        </section>
-      )}
       {plan && (
         <section className="execution-plan-section">
           <h4>{t("execution.plan")} <span>{plan.filter(step => step.status === "completed").length} / {plan.length}</span></h4>
@@ -134,6 +117,12 @@ export const ExecutionOverview = memo(function ExecutionOverview({
           <ol>{plan.map(({ step, status }, i) => (
             <li key={i} data-state={status}><span dir="auto">{step}</span><small>{t(`execution.step.${status}`)}</small></li>
           ))}</ol>
+        </section>
+      )}
+      {(failures.length > 0 || missing > 0) && (
+        <section className="execution-issues">
+          {failures.length > 0 && <h4>{t("review.failures")} · {failures.length} <span>{[...new Set(failures.map(op => op.name))].join(", ")}</span></h4>}
+          {missing > 0 && <small>{t("review.missing", { count: missing })}</small>}
         </section>
       )}
       {children.length > 0 && (
@@ -157,7 +146,8 @@ export const ExecutionOverview = memo(function ExecutionOverview({
       )}
       {files.length > 0 && (
         <section className="execution-files-section">
-          <h4>{t("execution.files")} <span>{files.length}</span></h4>
+          <h4>{t("execution.files")} · {files.length} <ChangeTotals files={files} /></h4>
+          {settled && onOpenDiff && <button className="native-button" type="button" onClick={() => onOpenDiff(files[0].filePath)}>{t("review.start")} · {files.length} →</button>}
           {files.map(({ filePath, added, removed }) => {
             const label = getRelativeFilePath(filePath, session.cwd);
             return (
@@ -170,7 +160,17 @@ export const ExecutionOverview = memo(function ExecutionOverview({
             );
           })}
           <small>{t("execution.lineHint")}</small>
-          {onOpenDiff && <button className="native-button" type="button" onClick={() => onOpenDiff(files[0].filePath)}>{t("review.start")}</button>}
+        </section>
+      )}
+      {settled && (answer || report || summary.elapsed != null) && (
+        <section className="execution-result">
+          <h4>{t("execution.result")}
+            {summary.elapsed != null && <span>{summary.elapsed < 1000 ? `${summary.elapsed} ms` : formatStepSeconds(Math.round(summary.elapsed / 1000))}</span>}
+          </h4>
+          {report && <small>{t("review.reportCounts", {
+            passed: report.passed, failed: report.failed, skipped: report.skipped, cancelled: report.cancelled,
+          })}{report.error && ` · ${t("review.commandError")}`}</small>}
+          {answer && <button type="button" className="native-button" onClick={onShowAnswer}>{t("execution.showAnswer")}</button>}
         </section>
       )}
       <section>

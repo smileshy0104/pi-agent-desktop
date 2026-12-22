@@ -8,7 +8,7 @@ import { apiErrorText, scheduledApi } from "@/lib/scheduled-tasks/client";
 import type { ScheduledRun, ScheduledTaskView } from "@/lib/scheduled-tasks/types";
 import { AppSelect } from "../AppSelect";
 import { ConfigSwitch } from "../SettingsUi";
-import { ConfigListFilter, useConfigListFilter } from "../ConfigListFilter";
+import { ConfigListFilter, useConfigListFilter, WorkListHeader } from "../ConfigListFilter";
 import { ScheduledRunHistory } from "./ScheduledRunHistory";
 import { ScheduledTaskEditor } from "./ScheduledTaskEditor";
 import { TOOL_PRESET_KEYS, canWrite, describeSchedule, formatDateTime, runTime, taskStatus } from "./scheduled-helpers";
@@ -155,14 +155,14 @@ export function ScheduledView({ projectRoots, defaultCwd, onBrowseFolder, onOpen
       <div className="scheduled-shell">
         {effectiveMode.kind === "list" && (
           <>
-            <header className="scheduled-header">
-              <div>
+            <header>
+              <div className="work-list-heading">
                 <h2 className="scheduled-title">{t("scheduled.title")}</h2>
-                <p className="scheduled-subtitle">{t("scheduled.subtitle")}</p>
+                <button type="button" className="scheduled-button scheduled-button--primary" onClick={() => setMode({ kind: "edit", id: null })}>
+                  <span aria-hidden="true">＋ </span>{t("scheduled.new")}
+                </button>
               </div>
-              <button type="button" className="scheduled-button scheduled-button--primary" onClick={() => setMode({ kind: "edit", id: null })}>
-                {t("scheduled.new")}
-              </button>
+              <p className="scheduled-subtitle">{t("scheduled.subtitle")}</p>
             </header>
             {ownerPanel}
             {actionError && <p className="scheduled-error" role="alert">{actionError}</p>}
@@ -178,10 +178,12 @@ export function ScheduledView({ projectRoots, defaultCwd, onBrowseFolder, onOpen
               </div>
             )}
             {tasks.length > 0 && (
-              <div className="work-list-tools">
+              <WorkListHeader active={filter.active || Boolean(statusFilter)} title={
+                <h3 className="tasks-section-title">{t("tasks.calendar.filter.scheduled")}<span className="tasks-section-count">{visible.length}</span></h3>
+              }>
                 <ConfigListFilter {...filter.input} label={t("scheduled.filterName")} />
                 <AppSelect value={statusFilter} options={statusOptions} onValueChange={setStatusFilter} aria-label={t("scheduled.filterStatus")} />
-              </div>
+              </WorkListHeader>
             )}
             {tasks.length > 0 && !visible.length && <p className="scheduled-hint" role="status">{t("settingsSearch.empty")}</p>}
             <ul className="scheduled-list automation-list">

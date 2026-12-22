@@ -963,6 +963,7 @@ export function PluginsConfig({
                 && !matchingPackages.length && !matchingExtensions.length}
               bulkPaused={filter.active && (matchingPackages.length > 0 || availableUpdateCount > 0)} />
             <ConfigSidebarList>
+              {(actionError || actionMessage) && <ConfigSidebarGroupStatus error={actionError} note={actionMessage} />}
               <ConfigSidebarItem className="plugin-marketplace-entry" active={discovering} onClick={() => { setDiscovering(true); setAddMode(false); }}>
                 <svg className="plugin-marketplace-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M3 10 5 4h14l2 6M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M5 13v7h14v-7M10 20v-6h4v6M9 10l1-6M15 10l-1-6" />
@@ -1041,6 +1042,10 @@ export function PluginsConfig({
                               key={key}
                               active={isSelected}
                               title={pkg.description ?? pkg.source}
+                              action={<ConfigSwitch checked={!pkg.disabled} disabled={footerBusy}
+                                loading={busyKey === `enable:${key}` || busyKey === `disable:${key}`}
+                                label={`${pkg.source} · ${t(pkg.disabled ? "i18n.enablePackage" : "i18n.disablePackage")}`}
+                                onChange={enabled => void runAction(enabled ? "enable" : "disable", pkg)} />}
                               onClick={() => {
                                 setSelected(key);
                                 setDiscovering(false);
@@ -1050,7 +1055,7 @@ export function PluginsConfig({
                               }}
                             >
                               <ConfigStatusDot active={!pkg.disabled} color={statusColor(pkg.status)} />
-                              <ConfigSidebarText className={`is-grow${pkg.disabled ? " is-muted" : ""}`} summary={pkg.description}>
+                              <ConfigSidebarText className={`is-grow${pkg.disabled ? " is-muted" : ""}`} summary={[pkg.version, pkg.description].filter(Boolean).join(" · ")}>
                                 {pkg.source}
                               </ConfigSidebarText>
                               {(pkg.status === "missing" || pkg.disabled) && (

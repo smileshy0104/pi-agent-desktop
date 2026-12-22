@@ -85,7 +85,7 @@ export interface ConfigDetailNavigation {
 
 export const ConfigDetailNavigationContext = createContext<ConfigDetailNavigation | null>(null);
 
-/** Opens or closes the detail pane on a phone; no-ops elsewhere. */
+/** Opens or closes the detail pane in Settings. */
 export function useConfigDetailNavigation(): ConfigDetailNavigation {
   return useContext(ConfigDetailNavigationContext) ?? NO_DETAIL_NAVIGATION;
 }
@@ -228,13 +228,14 @@ export function ConfigSidebarItem({
   active = false,
   className,
   children,
+  action,
   onClick,
   ref,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean; ref?: Ref<HTMLButtonElement> }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean; action?: ReactNode; ref?: Ref<HTMLButtonElement> }) {
   const { openDetail } = useConfigDetailNavigation();
   const buttonRef = useReportDetailTitle(active, ref);
-  return (
+  const button = (
     <button
       type="button"
       {...props}
@@ -249,6 +250,7 @@ export function ConfigSidebarItem({
       {children}
     </button>
   );
+  return action ? <div className="config-resource-row">{button}{action}</div> : button;
 }
 
 /** Keep secondary text outside the name used by phone navigation. */

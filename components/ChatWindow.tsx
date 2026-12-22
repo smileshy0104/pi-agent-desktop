@@ -19,6 +19,7 @@ import { ToolStepGroup } from "./ToolStepGroup";
 import { useProcessThinking } from "@/hooks/useProcessThinking";
 import { groupToolSteps, stepKind, summarizeToolSteps } from "@/lib/tool-step-groups";
 import { useReportDesktopReady } from "./desktop";
+import { projectLabel, sessionTitle } from "./tasks/tasks-helpers";
 import { MarkdownBody } from "./MarkdownBody";
 import { ChatInput, type ChatInputHandle } from "./ChatInput";
 import { NewSessionWelcome, RecentSessions } from "./NewSessionWelcome";
@@ -61,7 +62,10 @@ import { visibleExtensionWidgets } from "@/lib/extension-widgets";
 
 interface Props {
   session: SessionInfo | null;
+  onBackToTasks?: () => void;
+  workspacePageOpen?: boolean;
   executionTarget?: ExecutionTarget;
+  modelSettingsSlot?: HTMLElement | null;
   reviewTarget?: ReviewTarget;
   recentWork?: RecentWork | null;
   workspaceKind?: SessionWorkspaceKind;
@@ -305,7 +309,7 @@ function ProcessDetailsGroup({ messageCount, toolCallCount, defaultExpanded = fa
   );
 }
 
-export function ChatWindow({ session, executionTarget, reviewTarget, workspaceKind, searchTarget, onSearchTargetHandled, initialScrollPosition, onScrollPositionChange, sessionRunning, newSessionCwd, newSessionDraftKey, onAgentEnd, onSessionEnded, onAttentionNeeded, onSessionCreated, onSessionForked, modelsRefreshKey, workspaceUnavailable, onRecheckWorkspace, chatInputRef, onBranchDataChange, onSystemPromptChange, onSystemToolsChange, onSystemInfoLoaderChange, onSessionStatsChange, onSessionStatsPanelOpen, onOpenSettings, onOpenModelsConfig, onContextUsageChange, onOpenFile, onOpenSession, recentWork, panel = false, onSideSession, onSelectProject, projectOptions, onProjectChange, onProjectFilesImported, quoteSelectionEnabled = true, conversationNavigatorEnabled = true, initialPrompt, onInitialPromptConsumed, soundEnabled = true, playDoneSound = () => {}, unlockAudio }: Props) {
+export function ChatWindow({ session, onBackToTasks, workspacePageOpen, modelSettingsSlot, executionTarget, reviewTarget, workspaceKind, searchTarget, onSearchTargetHandled, initialScrollPosition, onScrollPositionChange, sessionRunning, newSessionCwd, newSessionDraftKey, onAgentEnd, onSessionEnded, onAttentionNeeded, onSessionCreated, onSessionForked, modelsRefreshKey, workspaceUnavailable, onRecheckWorkspace, chatInputRef, onBranchDataChange, onSystemPromptChange, onSystemToolsChange, onSystemInfoLoaderChange, onSessionStatsChange, onSessionStatsPanelOpen, onOpenSettings, onOpenModelsConfig, onContextUsageChange, onOpenFile, onOpenSession, recentWork, panel = false, onSideSession, onSelectProject, projectOptions, onProjectChange, onProjectFilesImported, quoteSelectionEnabled = true, conversationNavigatorEnabled = true, initialPrompt, onInitialPromptConsumed, soundEnabled = true, playDoneSound = () => {}, unlockAudio }: Props) {
   const { t } = useI18n();
   const isMobile = useIsMobile();
   const chatOnly = workspaceKind === "chat" || session?.workspaceKind === "chat";
@@ -1248,6 +1252,7 @@ export function ChatWindow({ session, executionTarget, reviewTarget, workspaceKi
       onDismissModelScopeWarnings={dismissModelScopeWarnings}
       onOpenModelsConfig={onOpenModelsConfig}
       onModelChange={handleModelChange}
+      modelSettingsSlot={modelSettingsSlot}
       modelSwitching={modelSwitching}
       defaultModel={defaultModel}
       onSetDefaultModel={handleSetDefaultModel}
@@ -1338,6 +1343,15 @@ export function ChatWindow({ session, executionTarget, reviewTarget, workspaceKi
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
+      {reviewTarget?.shortcutSlot && summary && summary.files.length > 0 && createPortal(
+        <button type="button" className="file-workbench-icon-button" title={t("review.changes", { count: summary.files.length })}
+          aria-label={t("review.changes", { count: summary.files.length })}
+          onClick={() => (openReviewRef.current ?? reviewTarget.openDiff)(summary.files[0].filePath)}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" aria-hidden="true">
+            <path d="M5 3h9l5 5v13H5zM14 3v6h5M8 12h5m-2.5-2.5v5M8 17h7" />
+          </svg>
+        </button>, reviewTarget.shortcutSlot,
+      )}
       {executionTarget && session && !chatOnly && createPortal(
         <ExecutionOverview
           key={session.id}
@@ -1460,7 +1474,8 @@ export function ChatWindow({ session, executionTarget, reviewTarget, workspaceKi
       {/* Composer overlays the scrollport; trailing spacer clears the last lines. */}
       <div ref={chatContentRegionRef} className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
         {extensionDialog && (
-          <ExtensionDialog key={extensionDialog.id} request={extensionDialog} waitingCount={waitingExtensionDialogCount} onRespond={respondToExtensionUi} />
+          <ExtensionDialog key={extensionDialog.id} request={extensionDialog} waitingCount={waitingExtensionDialogCount}
+            session={session} onBackToTasks={onBackToTasks} workspacePageOpen={workspacePageOpen} onRespond={respondToExtensionUi} />
         )}
         {extensionCustomUi && (
           <ExtensionCustomPanel key={extensionCustomUi.id} request={extensionCustomUi} waitingCount={waitingExtensionCustomUiCount} onInput={sendExtensionCustomInput} />
@@ -1700,12 +1715,13 @@ export function ChatWindow({ session, executionTarget, reviewTarget, workspaceKi
                   );
                 }
 
+                const turn = summaries?.byAnchor.get(userIdx);
                 if (finalAnswerMessage) {
                   // Each tool call is stored as its own assistant entry, so the
                   // final answer alone carries no record of what the turn wrote.
                   // Gather the turn's assistant blocks and derive the file list
                   // from the write/edit calls among them.
-                  const writtenFiles = getTurnWrittenFiles(finalAssistant, messages.slice(userIdx + 1, finalAssistantIdx + 1), toolResultsMap, messageCwd);
+                  const writtenFiles = turn ? undefined : getTurnWrittenFiles(finalAssistant, messages.slice(userIdx + 1, finalAssistantIdx + 1), toolResultsMap, messageCwd);
                   rendered.push(renderMessage(finalAssistantIdx, {
                     messageOverride: finalAnswerMessage,
                     keepModel: true,
@@ -1713,7 +1729,6 @@ export function ChatWindow({ session, executionTarget, reviewTarget, workspaceKi
                     recoverTruncation: endIdx === messages.length && !streamState.isStreaming && !hasAssistantAnswer(finalAnswerMessage),
                   }));
                 }
-                const turn = summaries?.byAnchor.get(userIdx);
                 if (turn && reviewTarget && session) {
                   // Two turns can edit the same path. Only the turn that opened
                   // review owns the viewer bar; the overview targets the tail.
@@ -2089,10 +2104,16 @@ function ExtensionSizeIcon({ expanded }: { expanded: boolean }) {
 }
 
 function ExtensionDialog({
+  session,
+  onBackToTasks,
+  workspacePageOpen,
   request,
   waitingCount,
   onRespond,
 }: {
+  session: SessionInfo | null;
+  onBackToTasks?: () => void;
+  workspacePageOpen?: boolean;
   request: ExtensionDialogRequest;
   /** Further dialogs queued behind this one; each opens after this one is answered. */
   waitingCount: number;
@@ -2139,6 +2160,13 @@ function ExtensionDialog({
   }, [collapsed]);
   const [now, setNow] = useState(() => Date.now());
   const focusFirstOption = useCallback((element: HTMLDivElement | null) => element?.focus(), []);
+  const confirmation = request.method === "confirm";
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const wasCovered = useRef(workspacePageOpen);
+  useEffect(() => {
+    if (wasCovered.current && !workspacePageOpen && confirmation) cancelRef.current?.focus({ preventScroll: true });
+    wasCovered.current = workspacePageOpen;
+  }, [workspacePageOpen, confirmation]);
   const summary = getExtensionDialogSummary(request);
   const authorizationUrl = extractMcpAuthorizationUrl(request);
   const remainingSeconds = request.expiresAt === undefined
@@ -2247,6 +2275,12 @@ function ExtensionDialog({
       >
         <div style={{ flexShrink: 1, minHeight: 0, display: "flex", alignItems: "flex-start", gap: 8, padding: "12px 14px", borderBottom: "var(--hairline) solid var(--border)", maxHeight: "50vh", overflowY: "auto" }}>
           <div style={{ flex: 1, minWidth: 0 }}>
+            {confirmation && session && (
+              <div className="confirmation-context">
+                <bdi>{sessionTitle(session) || t("appshell.untitledTask")}</bdi>
+                <bdi>{projectLabel(session, t("workspace.chatTitle"))}</bdi>
+              </div>
+            )}
             {/* Pi's TUI shows the title verbatim, newlines included; select/input have no
                 separate message field, so extensions put multi-line text here. */}
             <div style={{ color: "var(--text)", fontSize: 14, fontWeight: "var(--fw-semibold)", lineHeight: 1.45, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{request.title}</div>
@@ -2448,7 +2482,11 @@ function ExtensionDialog({
         </div>
 
         <div style={{ flexShrink: 0, display: "flex", justifyContent: "flex-end", gap: 8, padding: "10px 14px", borderTop: "var(--hairline) solid var(--border)", background: "var(--bg-panel)" }}>
+          {confirmation && onBackToTasks && (
+            <button type="button" className="confirmation-back" onClick={onBackToTasks}>{t("tasks.back")}</button>
+          )}
           <button
+            ref={cancelRef}
             autoFocus={request.method === "confirm" || (request.method === "select" && request.options.length === 0)}
             onClick={() => onRespond(request, { cancelled: true })}
             style={{

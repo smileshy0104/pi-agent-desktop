@@ -7,7 +7,7 @@ import { ThinkingLevelProbe } from "./ThinkingLevelProbe";
 import { BuiltinModelNotice, BuiltinProviderNotice } from "./BuiltinMatchNotice";
 
 import { LLAMA_CPP_PROVIDER_ID } from "@/lib/provider-listing";
-import { useState, useEffect, useCallback, useId, useRef, type ButtonHTMLAttributes, type DragEvent } from "react";
+import { useState, useEffect, useEffectEvent, useCallback, useId, useRef, type ButtonHTMLAttributes, type DragEvent } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { isImeComposing } from "@/lib/ime";
 import type { ModelCatalogPreset, ModelCatalogRecommendation } from "@/lib/model-catalog";
@@ -54,6 +54,7 @@ import {
   ConfigField,
   ConfigFooter,
   ConfigListAction,
+  useConfigDetailNavigation,
   ConfigPanelShell,
   ConfigSectionTitle,
   ConfigSidebar,
@@ -2041,6 +2042,8 @@ export function ModelsConfig({ onClose, embedded = false, cwd = null, onOpenMcp 
   const [authListed, setAuthListed] = useState(false);
   const [authListFailed, setAuthListFailed] = useState(false);
   const [filter, setFilter] = useState("");
+  const { openDetail } = useConfigDetailNavigation();
+  const openFocusedModel = useEffectEvent(openDetail);
   const [pickerOpen, setPickerOpen] = useState(false);
   /** Provider ids as models.json has them on disk, and where renames moved them. */
   const savedProvidersRef = useRef<Set<string>>(new Set());
@@ -2103,6 +2106,7 @@ export function ModelsConfig({ onClose, embedded = false, cwd = null, onOpenMcp 
           : -1;
         if (focus && focusIndex >= 0) {
           setSelection({ type: "model", providerName: focus.providerName, index: focusIndex });
+          openFocusedModel();
           return;
         }
         setSelection((current) => current && customSelectionExists(normalized, current)
@@ -2469,7 +2473,7 @@ export function ModelsConfig({ onClose, embedded = false, cwd = null, onOpenMcp 
 
           {/* Left: tree */}
           <ConfigSidebar>
-            <ConfigListAction onClick={() => { setFilter(""); setPickerOpen(true); }}>{t("i18n.addProvider")}</ConfigListAction>
+            <ConfigListAction onClick={event => { event.preventDefault(); setFilter(""); setPickerOpen(true); }}>{t("i18n.addProvider")}</ConfigListAction>
             <div className="models-service-filter">
               <input type="search" value={filter} placeholder={t("models.serviceFilter")} aria-label={t("models.serviceFilter")}
                 onChange={event => setFilter(event.target.value)}
@@ -2679,9 +2683,9 @@ export function ModelsConfig({ onClose, embedded = false, cwd = null, onOpenMcp 
       <AddProviderPicker
         oauthProviders={oauthProviders}
         apiKeyProviders={apiKeyProviders}
-        onSelectOAuth={(id) => setSelection({ type: "oauth", providerId: id })}
-        onSelectApiKey={(id) => setSelection({ type: "apikey", providerId: id })}
-        onAddCustom={addCustomProvider}
+        onSelectOAuth={(id) => { setSelection({ type: "oauth", providerId: id }); openDetail(); }}
+        onSelectApiKey={(id) => { setSelection({ type: "apikey", providerId: id }); openDetail(); }}
+        onAddCustom={() => { addCustomProvider(); openDetail(); }}
         onClose={() => setPickerOpen(false)}
       />
     )}

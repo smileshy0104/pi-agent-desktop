@@ -4,13 +4,18 @@ import { useImperativeHandle, useState, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "@/hooks/useI18n";
 import { formatStepSeconds } from "@/lib/tool-step-groups";
-import { getRelativeFilePath } from "@/lib/file-paths";
+import dynamic from "next/dynamic";
 import { nextUnseen, type summarizeTurn } from "./turn-summary";
+
+const ReviewFiles = dynamic(() => import("./ReviewFiles"), { ssr: false });
 
 export interface ReviewTarget {
   openDiff: (path: string) => void;
   slot: HTMLElement | null;
-  activePath?: string;
+  shortcutSlot: HTMLElement | null;
+  refreshKey: number;
+  openReview: (count: number) => void;
+  onOverview: () => void;
 }
 
 interface Props {
@@ -26,21 +31,25 @@ interface Props {
 export function TurnSummary({ summary, review, cwd, openRef, reviewing, onReview }: Props) {
   const { t } = useI18n();
   const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set());
-  const { paths, elapsed, cost, reports } = summary;
+  const { files, elapsed, cost, reports } = summary;
+  const paths = files.map(file => file.filePath);
+  const [active, setActive] = useState(paths[0]);
+  const [showReports, setShowReports] = useState(false);
   const latest = reports.at(-1);
   const issue = summary.reason === "error" || summary.failed > 0 || reports.some(report => report.error || report.failed || report.cancelled);
   const tone = issue ? "error" : summary.reason !== "stop" || summary.missing ? "warning" : "complete";
-  const active = review.activePath;
   const next = nextUnseen(paths, seen, active);
   const remaining = nextUnseen(paths, seen);
   const progress = t("review.progress", { count: seen.size, total: paths.length });
   const unknown = t("i18n.unknown");
   function open(path: string) {
     onReview();
-    review.openDiff(path);
+    setActive(path);
+    review.openReview(paths.length);
   }
   useImperativeHandle(openRef, () => open);
   function toggle(path: string) {
+    setActive(path);
     setSeen(previous => {
       const updated = new Set(previous);
       if (updated.has(path)) updated.delete(path);
@@ -52,6 +61,8 @@ export function TurnSummary({ summary, review, cwd, openRef, reviewing, onReview
     <section className="turn-summary" aria-label={t("review.title")}>
       <div className="turn-summary-heading">
         <strong>{t("review.title")}</strong>
+        <small>{t("session.toolCalls")} · {summary.executed}</small>
+        {summary.failed > 0 && <small className="has-failures">{t("review.failures")} · {summary.failed}</small>}
         <span data-tone={tone}>{t(summary.reason !== "stop" ? `review.${summary.reason}` : tone === "complete" ? "review.finished" : "review.check")}</span>
         {summary.missing > 0 && <span>{t("review.missing", { count: summary.missing })}</span>}
       </div>
@@ -63,40 +74,32 @@ export function TurnSummary({ summary, review, cwd, openRef, reviewing, onReview
         <div><dt>{t("tasks.calendar.duration")}</dt><dd>{elapsed == null ? unknown : elapsed < 1000 ? `${elapsed} ms` : formatStepSeconds(Math.round(elapsed / 1000))}</dd></div>
         <div><dt>{t("review.modelCost")}</dt><dd>{cost == null ? unknown : cost < 0.01 ? "<$0.01" : `$${cost.toFixed(2)}`}</dd></div>
       </dl>
-      <div className="turn-summary-tools">
-        <span>{t("session.toolCalls")} · {summary.executed}</span>
-        <span className={summary.failed ? "has-failures" : undefined}>{t("review.failures")} · {summary.failed}</span>
-      </div>
-      {latest && (
-        <details className="turn-test-reports">
-          <summary>{t("review.reports", { count: reports.length })}</summary>
+      {(paths.length > 0 || latest) && (
+        <div className="turn-review-actions">
+          {paths.length > 0 && (
+            <button className="native-button native-button-primary" type="button" onClick={() => open(remaining ?? paths[0])}>
+              {t(!remaining ? "review.revisit" : seen.size ? "review.continue" : "review.start")}
+            </button>
+          )}
+          {latest && <button className="native-button" type="button" aria-expanded={showReports} onClick={() => setShowReports(!showReports)}>
+            {t("review.reports", { count: reports.length })}
+          </button>}
+          {seen.size > 0 && <span>{progress}</span>}
+        </div>
+      )}
+      {latest && showReports && (
+        <div className="turn-test-reports">
           {reports.map((report, i) => (
             <p key={report.id}>Node #{i + 1} · {t("review.reportCounts", { passed: report.passed, failed: report.failed, skipped: report.skipped, cancelled: report.cancelled })}
               {report.error && <strong> · {t("review.commandError")}</strong>}
             </p>
           ))}
-        </details>
-      )}
-      {paths.length > 0 && (
-        <div className="turn-review-actions">
-          <span>{progress}</span>
-          <button className="native-button native-button-primary" type="button" onClick={() => open(remaining ?? paths[0])}>
-            {t(!remaining ? "review.revisit" : seen.size ? "review.continue" : "review.start")}
-          </button>
         </div>
       )}
-      {reviewing && review.slot && active && paths.includes(active) && createPortal(
-        <div className="turn-review-bar">
-          <strong dir="auto" title={active}>{getRelativeFilePath(active, cwd)}</strong>
-          <p>{t("review.workspaceHint")}</p>
-          <div className="turn-review-actions">
-            <span role="status">{progress}</span>
-            <button type="button" className="native-button" aria-pressed={seen.has(active)} onClick={() => toggle(active)}>
-              {t(seen.has(active) ? "review.unmark" : "review.mark")}
-            </button>
-            {next && <button type="button" className="native-button" onClick={() => open(next)}>{t("review.next")}</button>}
-          </div>
-        </div>, review.slot,
+      {reviewing && review.slot && paths.includes(active) && createPortal(
+        <ReviewFiles files={files} cwd={cwd} review={review} seen={seen} progress={progress}
+          active={active} next={next} onNext={setActive} onToggle={toggle} />,
+        review.slot,
       )}
     </section>
   );

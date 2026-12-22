@@ -7,7 +7,7 @@ import { formatRelativeTime } from "@/lib/i18n/format";
 import type { AgentTaskSnapshot, SessionInfo } from "@/lib/types";
 import { createTasksPoller, describeActivity, groupTasks, projectLabel, sessionTitle, type TaskRow } from "./tasks-helpers";
 import { TaskCalendar } from "./TaskCalendar";
-import { ConfigListFilter, useConfigListFilter } from "../ConfigListFilter";
+import { ConfigListFilter, useConfigListFilter, WorkListHeader } from "../ConfigListFilter";
 
 interface Props {
   sessions: SessionInfo[];
@@ -137,7 +137,7 @@ export function TasksView({ sessions, runningSessionIds, focusWaiting, waitingTa
               <bdi>{projectLabel(session, t("workspace.chatTitle"))}</bdi> · {status}
             </span>
           </span>
-          {tone === "attention" && <span className="scheduled-tag scheduled-tag--attention">{t("tasks.needsReply")}</span>}
+          {tone === "attention" && <span className="scheduled-tag scheduled-tag--attention">{t(snapshot?.waiting[0]?.method === "confirm" ? "tasks.needsConfirmation" : "tasks.needsReply")}</span>}
           <svg className="work-card-next" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
         </button>
       </li>
@@ -184,25 +184,18 @@ export function TasksView({ sessions, runningSessionIds, focusWaiting, waitingTa
     <main ref={rootRef} tabIndex={-1} className="scheduled-view tasks-view" aria-label={t("tasks.title")}
       onKeyDown={event => { if (event.key === "Escape") event.preventDefault(); }}>
       <div className="scheduled-shell">
-        <header className="scheduled-header">
-          <div>
-            <h2 className="scheduled-title">{t("tasks.title")}</h2>
-            <p className="scheduled-subtitle">{t("tasks.subtitle")}</p>
-          </div>
-          {modeSwitch}
-        </header>
+        <WorkListHeader title={<h2 className="scheduled-title">{t("tasks.title")}</h2>} actions={modeSwitch} active={filter.active}>
+          {(filter.active || groups.running.length + groups.recent.length > 0) && (
+            <ConfigListFilter {...filter.input} label={t("tasks.filterList")}
+              empty={filter.active && !running.length && !recent.length} />
+          )}
+        </WorkListHeader>
         {failed && <p className="scheduled-error" role="alert">{t("tasks.loadFailed")}</p>}
         {snapshots === null && !failed && <p className="scheduled-hint">{t("tasks.loading")}</p>}
         {snapshots !== null && groups.waiting.length + groups.running.length === 0 && (
           <p className="scheduled-hint">{t("tasks.nothingRunning")}</p>
         )}
         {section("waiting", groups.waiting)}
-        {(filter.input.value || groups.running.length + groups.recent.length > 0) && (
-          <div className="work-list-tools">
-            <ConfigListFilter {...filter.input} label={t("tasks.filterList")}
-              empty={filter.active && !running.length && !recent.length} />
-          </div>
-        )}
         {section("running", running)}
         {section("recent", recent)}
       </div>

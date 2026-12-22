@@ -5,13 +5,15 @@ import { useI18n } from "@/hooks/useI18n";
 import { useTheme } from "@/hooks/useTheme";
 import { THEME_OPTIONS } from "@/lib/theme";
 import { isTauriDesktop, openPathNative } from "@/lib/desktop-native";
-import { ConfigButton } from "./SettingsUi";
+import { useChatAppearance } from "@/hooks/useChatAppearance";
+import { ConfigButton, ConfigSwitch } from "./SettingsUi";
 import { ThemeIcon } from "./ThemeIcon";
 import { FontSettings } from "./FontSettings";
 
 export function AppearanceSettings() {
   const { t } = useI18n();
   const { preference, setThemePreference } = useTheme();
+  const { compact, setCompact } = useChatAppearance();
   const [customCssBusy, setCustomCssBusy] = useState(false);
   const [customCssError, setCustomCssError] = useState(false);
 
@@ -53,19 +55,29 @@ export function AppearanceSettings() {
         </div>
       </section>
 
-      <FontSettings />
+      <div className="settings-option" data-topic="compact">
+        <span className="settings-option-text">
+          <span className="settings-option-title">{t("settings.compact")}</span>
+          <span className="settings-option-hint">{t("settings.compactHint")}</span>
+        </span>
+        <ConfigSwitch checked={compact} label={t("settings.compact")} onChange={setCompact} />
+      </div>
+      <details className="appearance-advanced">
+        <summary>{t("settings.fonts")} · {t("appSettings.customCss")}</summary>
+        <FontSettings />
 
-      <section className="settings-general-section" data-topic="css">
-        <div className="settings-option-list"><div className="settings-option">
-          <span className="settings-option-text"><span className="settings-option-title">{t("appSettings.customCss")}</span>
-            <span className="settings-option-hint">{t("appSettings.customCssHint")}</span></span>
-          {isTauriDesktop() && <ConfigButton variant="secondary" size="small" className="settings-option-action"
-            disabled={customCssBusy} onClick={() => void openCustomCss()}>
-            {customCssBusy ? t("appSettings.customCssOpening") : t("appSettings.customCssOpen")}
-          </ConfigButton>}
-        </div></div>
-        {customCssError && <p role="alert" className="settings-general-error">{t("appSettings.customCssOpenError")}</p>}
-      </section>
+        <section className="settings-general-section" data-topic="css">
+          <div className="settings-option-list"><div className="settings-option">
+            <span className="settings-option-text"><span className="settings-option-title">{t("appSettings.customCss")}</span>
+              <span className="settings-option-hint">{t("appSettings.customCssHint")}</span></span>
+            {isTauriDesktop() && <ConfigButton variant="secondary" size="small" className="settings-option-action"
+              disabled={customCssBusy} onClick={() => void openCustomCss()}>
+              {customCssBusy ? t("appSettings.customCssOpening") : t("appSettings.customCssOpen")}
+            </ConfigButton>}
+          </div></div>
+          {customCssError && <p role="alert" className="settings-general-error">{t("appSettings.customCssOpenError")}</p>}
+        </section>
+      </details>
     </div>
   );
 }

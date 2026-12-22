@@ -153,10 +153,10 @@ export async function checkThemes({ browser, base }) {
           .map((key) => [key, style.getPropertyValue(`--${key}`).trim()]));
       });
       assert.deepEqual(darkSurfaces, {
-        bg: "#19191a", "workbench-bg": "#242424",
-        "surface-elevated": "#262626", "menu-selection-color": darkSurfaces["menu-selection-color"],
+        bg: "#15171b", "workbench-bg": "#1b1d22",
+        "surface-elevated": "#1b1d22", "menu-selection-color": darkSurfaces["menu-selection-color"],
       }, "The palette keeps its neutral graphite surfaces in dark mode");
-      assert.ok(["#6b93ff", "AccentColor"].includes(darkSurfaces["menu-selection-color"]), "Selection colour is the system accent or its blue fallback");
+      assert.ok(["#9aacff", "AccentColor"].includes(darkSurfaces["menu-selection-color"]), "Selection colour is the system accent or its blue fallback");
     }
     assert.deepEqual(errors, []);
     console.log(`PASS ${width}px: palettes, contrast, persistence, system preference, keyboard navigation`);

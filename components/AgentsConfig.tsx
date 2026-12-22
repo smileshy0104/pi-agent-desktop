@@ -403,7 +403,12 @@ export function AgentsConfig({
       update("enabled", enabled);
       return;
     }
+    await saveEnabled(selected, enabled);
+  };
+
+  const saveEnabled = async (selected: SubagentProfile | null, enabled: boolean) => {
     if (!selected || !isTogglableScope(selected.scope)) return;
+    if (toggling || saving) return;
     setToggling(true);
     setError(null);
     try {
@@ -416,7 +421,9 @@ export function AgentsConfig({
       if (!response.ok || data.error || !data.profile) throw new Error(data.error ?? `HTTP ${response.status}`);
       const saved = data.profile;
       setProfiles((current) => current.map((profile) => profileKey(profile) === profileKey(saved) ? saved : profile));
-      setDraft((current) => ({ ...current, enabled: saved.enabled }));
+      if (selectedKey === profileKey(saved) && !creating) {
+        setDraft((current) => ({ ...current, enabled: saved.enabled }));
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -516,7 +523,7 @@ export function AgentsConfig({
       </div>
       <ConfigSplitView>
         <ConfigSidebar>
-          <ConfigListAction active={creating} onClick={beginCreate}>
+          <ConfigListAction active={creating} disabled={saving || toggling} onClick={beginCreate}>
             {t("agents.new")}
           </ConfigListAction>
           <ConfigListFilter {...filter.input} label={t("configFilter.agents")}
@@ -544,10 +551,14 @@ export function AgentsConfig({
                         <ConfigSidebarItem
                           key={profileKey(profile)}
                           active={selectedKey === profileKey(profile) && !creating}
+                          disabled={toggling || saving}
+                          action={isTogglableScope(profile.scope) && <ConfigSwitch checked={profile.enabled} disabled={saving || toggling}
+                            label={`${profile.displayName} · ${t(profile.enabled ? "agents.disable" : "agents.enable")}`}
+                            onChange={enabled => void saveEnabled(profile, enabled)} />}
                           onClick={() => selectProfile(profile)}
                         >
                           <ConfigStatusDot active={profile.enabled} />
-                          <ConfigSidebarText className={`is-grow${profile.enabled ? "" : " is-muted"}`} summary={profile.description}>
+                          <ConfigSidebarText className={`is-grow${profile.enabled ? "" : " is-muted"}`} summary={[profile.model, profile.description].filter(Boolean).join(" · ")}>
                             {profile.displayName}
                           </ConfigSidebarText>
                           {overridden && <span className="agents-overridden-label">{t("agents.overridden")}</span>}

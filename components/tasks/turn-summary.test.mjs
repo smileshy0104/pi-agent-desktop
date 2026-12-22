@@ -19,7 +19,7 @@ test("the last turn alone owns cost, time, results and distinct paths", () => {
       call("4", "not-run.ts"), call("5", "read.ts", "read"), call("old", "missing.ts")),
     result("1"), result("2"), result("3", true), result("5"), final,
   ]);
-  assert.deepEqual(summary, { id: "10", reason: "stop", paths: ["/work/a.ts"], elapsed: 3200,
+  assert.deepEqual(summary, { id: "10", reason: "stop", files: [{ filePath: "/work/a.ts" }], elapsed: 3200,
     cost: 0.25, executed: 4, failed: 1, missing: 2, reports: [] });
 });
 
@@ -57,11 +57,11 @@ test("history keeps completed turns through a follow-up without reusing old resu
     messages.map((_, i) => String(i)), "/work", busy);
   const { byAnchor, latest } = collect(history);
   assert.deepEqual([...byAnchor.keys()], [3, 7]);
-  assert.deepEqual(byAnchor.get(3).paths, ["/work/one.ts"]);
+  assert.deepEqual(byAnchor.get(3).files, [{ filePath: "/work/one.ts" }]);
   assert.equal(byAnchor.get(3).failed, 0);
   assert.equal(latest, byAnchor.get(7));
   assert.equal(latest.failed, 1);
-  assert.deepEqual(latest.paths, []);
+  assert.deepEqual(latest.files, []);
   assert.deepEqual([...collect(history, true).byAnchor.keys()], [3]);
   assert.equal(collect(history, true).latest, null);
   const followUp = collect([...history, user, final]);

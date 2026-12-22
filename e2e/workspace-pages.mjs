@@ -80,6 +80,13 @@ try {
       assert.ok(await page.evaluate(()=>[...document.querySelectorAll('.scheduled-view,.artifacts-list-pane,.artifacts-detail-pane')].every(el=>el.scrollWidth<=el.clientWidth+1)),name+' overflow at '+width);
       await page.screenshot({path:`${out}/${name}-${width}${visual?'-'+theme:''}.png`,animations:'disabled'});
     };
+    const openFilters=async()=>{
+      const toggle=page.locator('.work-filter-toggle');
+      assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+      assert.equal(await page.locator('.work-list-tools').count(),0);
+      await toggle.press('Enter');
+      await page.locator('.work-list-tools input:focus').waitFor();
+    };
     const choose=async (index,shotName)=>{
       await page.locator('.work-list-tools .app-select-trigger').click();
       await page.locator('.app-menu [role=option]').nth(index).waitFor();
@@ -92,9 +99,12 @@ try {
       for(const tone of ['done','aborted','failed','idle'])assert.equal(await page.locator(`.tasks-card--${tone}`).count(),1);
       await shot('tasks');
       const input=page.locator('.work-list-tools input');
+      await openFilters();
       await input.fill(' ATLAS ');
       assert.equal(await page.locator('.tasks-card').count(),2);
       await input.fill('absent');
+      await page.locator('.work-filter-toggle').click();
+      await page.locator('.work-filter-toggle[data-active][aria-expanded=false]').waitFor();
       await page.locator('.tasks-card--attention').click();
       assert.equal(await page.evaluate(()=>window.opened),'0');
       await page.goto(base+'?scheduled');
@@ -106,6 +116,10 @@ try {
         assert.ok(positions[1]<positions[2] && Math.abs(positions[0]-positions[1])<6,'unread count stays next to the title');
       }
       await shot('automation');
+      assert.ok(await page.locator('.work-list-heading').first().evaluate(row=>{
+        const [title,action]=[...row.children].map(el=>el.getBoundingClientRect());
+        return title.bottom>action.top && title.top<action.bottom;
+      }),'new task belongs on the title row');
       assert.equal(historyRequests,0,'list uses only the latest run per task');
       assert.equal(await cards.nth(2).getByRole('switch').count(),0);
       assert.ok(await cards.nth(2).locator('.automation-run').isDisabled());
@@ -125,6 +139,7 @@ try {
       await first.locator('.automation-run').click();
       await page.getByText('Fixture busy').waitFor();
       assert.deepEqual(writes.splice(0),['/api/scheduled-tasks/daily','/api/scheduled-tasks/daily','/api/scheduled-tasks/daily/run']);
+      await openFilters();
       await input.fill('morning');
       await choose(1,'status-menu');
       await input.press('Escape');
@@ -183,6 +198,7 @@ try {
       assert.equal(await rows.count(),1);
       if(width>640)await page.locator('.artifacts-outside').waitFor();
       await shot('artifacts');
+      await openFilters();
       await page.locator('.artifacts-search').fill('no-match');
       await rows.first().waitFor({state:'detached'});
       await page.locator('.artifacts-filter-reset').click();

@@ -54,7 +54,7 @@ export function summarizeTurn(messages: readonly AgentMessage[], anchors: readon
     missing: operations.length - executed,
     elapsed: elapsed !== null && Number.isFinite(elapsed) ? elapsed : null,
     cost: Number.isFinite(cost) ? cost : null,
-    paths: extractTurnWrittenFiles(blocks, results, cwd).map(file => file.filePath),
+    files: extractTurnWrittenFiles(blocks, results, cwd),
   };
 }
 

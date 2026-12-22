@@ -34,6 +34,7 @@ const topics: [SettingsSection, string, string, string?][] = [
   ["general", "remoteAccess.title", ".remote-access-section"],
   ["general", "settings.privacy", ".telemetry-settings-section", "settings.telemetry"],
   ["appearance", "settings.colorMode", ".settings-appearance-controls", "settingsSearch.theme"],
+  ["appearance", "settings.compact", "[data-topic=compact]"],
   ["appearance", "settings.fonts", ".settings-font-section"],
   ["appearance", "settings.fontUi", "[data-topic=ui]"],
   ["appearance", "settings.fontMono", "[data-topic=mono]"],

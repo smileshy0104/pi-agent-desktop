@@ -78,14 +78,27 @@ try {
       {...reviewHistory.at(-1),timestamp:startedAt+9500,content:[{type:'text',text:'已完成第二轮修改。'}]},
     ];
     let includeFollowUp = false;
+    let approvalPending = false;
+    const responses = [];
     await page.route('**/api/**', route => {
       const path = new URL(route.request().url()).pathname;
+      if (path === '/api/agent/root' && route.request().method() === 'POST') {
+        const command = route.request().postDataJSON();
+        if (command.type === 'extension_ui_response') responses.push(command);
+      }
+      if (path === '/api/agent/tasks') return route.fulfill({json:{tasks:approvalPending ? [{
+        sessionId:'root',running:true,waiting:[{method:'confirm',prompt:'确认更新登录模块'}],
+      }] : []}});
       const info = sessions.find(s=>path === '/api/sessions/'+s.id);
       const rootHistory = includeFollowUp ? [...reviewHistory, ...followUp] : review ? reviewHistory : messages;
       const history = info?.id === 'root' ? rootHistory : [{role:'user',content:'另一条会话'}];
       if (path.startsWith('/api/files/')) return route.fulfill({json:{content:'export const ok = true;',size:23,truncated:false}});
       if (path === '/api/git/diff') {
         const file = new URL(route.request().url()).searchParams.get('path');
+        if (includeFollowUp && file === `${cwd}/auth.test.ts`) {
+          return route.fulfill({json:{supported:true,status:'deleted',
+            patch:'--- a/auth.test.ts\n+++ /dev/null\n@@ -1 +0,0 @@\n-assert.ok(ok);\n'}});
+        }
         return route.fulfill({json: file === `${cwd}/auth.ts` ? {supported:true,status:'modified',
           patch:'--- a/auth.ts\n+++ b/auth.ts\n@@ -1 +1 @@\n-export const ok = false;\n+export const ok = true;\n'} : {supported:false}});
       }
@@ -174,7 +187,7 @@ try {
     const summary = page.locator('.turn-summary');
     await summary.getByText('$0.05').waitFor();
     await summary.getByText('23 / 24').waitFor();
-    await summary.locator('summary').click();
+    await summary.getByRole('button',{name:/测试报告/}).click();
     await summary.getByText(/23 通过 · 0 失败 · 1 跳过/).waitFor();
     await summary.getByText('8s').waitFor();
     const metrics = await summary.locator('dl').evaluate(el => ({
@@ -187,7 +200,7 @@ try {
       const bounds = await answer.evaluate(el => {
         const frame = el.getBoundingClientRect();
         const body = el.querySelector('.message-assistant-content').getBoundingClientRect();
-        const files = el.querySelector('.turn-files-card').getBoundingClientRect();
+        const files = document.querySelector('.turn-summary').getBoundingClientRect();
         return { right: files.right - frame.right, left: files.left - body.left, overflow: el.scrollWidth - el.clientWidth };
       });
       assert.ok(Math.abs(bounds.right) <= 1 && Math.abs(bounds.left) <= 1 && bounds.overflow <= 1, JSON.stringify(bounds));
@@ -199,7 +212,7 @@ try {
     await more.click();
     await menu.getByRole('menuitem',{name:/执行概览/}).click();
     const result=panel.locator('.execution-result');
-    await result.getByText('已更新登录模块和测试文件。',{exact:true}).waitFor();
+    assert.equal(await result.getByText('已更新登录模块和测试文件。',{exact:true}).count(),0);
     await result.getByText(/23 通过 · 0 失败 · 1 跳过/).waitFor();
     await historyToggle.getByText(/write × 2/).waitFor();
     assert.equal(await panel.locator('code:visible').count(),0);
@@ -225,19 +238,32 @@ try {
       await checkAnswerEdges();
     }
     await capture(4);
-    await bar.getByText('标为已查看').click();
+    await bar.locator('article').first().getByText('标为已查看').click();
     await bar.getByText('已查看 1 / 2 个文件').waitFor();
     await page.locator('.right-panel-body').screenshot({path:`${out}/review-${theme}.png`,animations:'disabled'});
     await bar.getByText('下一处未查看').click();
-    await bar.getByText('auth.test.ts',{exact:true}).waitFor();
+    const testFile = bar.getByRole('article',{name:'auth.test.ts'});
+    assert.equal(await bar.locator('article').count(),2);
+    assert.ok(await testFile.evaluate(el=>el===document.activeElement));
+    await testFile.getByText('暂无可显示的 Git 差异。').waitFor();
+    await testFile.getByText('auth.test.ts',{exact:true}).click();
     await page.locator('.file-viewer-shell').getByText('auth.test.ts',{exact:true}).waitFor();
     await page.locator('.file-diff-view').waitFor({state:'detached'});
-    await bar.getByText('标为已查看').click();
+    await page.locator('[data-tab-id="execution:review"]').click();
+    await testFile.getByText('标为已查看').click();
     await bar.getByText('已查看 2 / 2 个文件').waitFor();
     assert.equal(await bar.getByText('下一处未查看').count(),0);
-    await bar.getByText('标为未查看').click();
+    await testFile.getByText('标为未查看').click();
     await bar.getByText('已查看 1 / 2 个文件').waitFor();
     assert.ok(await bar.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await testFile.getByText('标为已查看').click();
+    await bar.getByText('完成审查').click();
+    await panel.waitFor();
+    await panel.locator('.execution-files-section').getByText('auth.test.ts',{exact:true}).click();
+    await bar.getByText('已查看 2 / 2 个文件').waitFor();
+    assert.ok(await testFile.evaluate(el=>el===document.activeElement));
+    await bar.getByText('返回概览').click();
+    await panel.waitFor();
     if(visual || width>640){
       await page.locator('.right-panel-close-button').click();
       if(width<=640)await page.getByRole('button',{name:'显示侧边栏',exact:true}).click();
@@ -258,9 +284,30 @@ try {
     await dialog.waitFor();
     assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     if(width<=640) assert.ok(await dialog.locator('button').evaluateAll(buttons=>buttons.every(b=>b.offsetHeight>=44 && b.offsetWidth>=44)));
+    await dialog.getByText('登录模块重构',{exact:true}).waitFor();
+    await dialog.getByText('Orbit Web',{exact:true}).waitFor();
     await capture(15);
+    approvalPending = true;
+    await dialog.getByRole('button',{name:'返回任务'}).click();
+    await page.waitForURL('**/?view=tasks');
+    const waiting = page.locator('.tasks-card--attention');
+    await waiting.getByText('待确认').waitFor();
+    if (width>640) {
+      await page.locator('.sidebar-tasks-row[aria-current=page]').waitFor();
+      assert.equal(await page.locator('.session-item.is-selected').count(),0);
+    }
+    await waiting.click();
+    await page.waitForURL('**/?session=root');
+    await dialog.getByRole('button',{name:'取消'}).and(page.locator(':focus')).waitFor();
+    assert.deepEqual(responses,[],'returning to the task list leaves the request pending');
+    approvalPending = false;
     await page.evaluate(()=>window.emitAgent({type:'extension_ui_closed',id:'approval'}));
     await dialog.waitFor({state:'detached'});
+    await page.getByRole('button',{name:'返回任务',exact:true}).click();
+    await page.locator('.tasks-card--idle').first().waitFor();
+    assert.equal(await waiting.count(),0);
+    await page.locator('.workspace-return').click();
+    await page.waitForURL('**/?session=root');
     if (visual) {
       if (width>640) await page.locator('.terminal-toggle').click();
       else {
@@ -271,6 +318,16 @@ try {
       await page.locator('.xterm-screen').waitFor();
       await page.evaluate(()=>document.fonts.ready);
       await capture(11);
+      const terminal = page.locator('#file-panel .file-tab-bar [data-tab-id][aria-selected=true]');
+      const terminalId = await terminal.getAttribute('data-tab-id');
+      await page.locator('.panel-overview-shortcut').click();
+      await panel.waitFor();
+      await page.locator('.panel-review-shortcut button').click();
+      await bar.waitFor();
+      await page.locator(`#file-panel .file-tab-bar [data-tab-id="${terminalId}"]`).click();
+      await page.locator('.xterm-screen').waitFor();
+      assert.equal(await page.locator('.xterm-screen').count(),1);
+      if (width<=640) await page.locator('.right-panel-close-button').click();
     }
     // A new prompt leaves the previous result under its reply, even during streaming.
     await page.goto(base+'/?session=root');
@@ -294,8 +351,11 @@ try {
     await page.screenshot({path:`${out}/history-${width}-${theme}.png`,animations:'disabled'});
     // Both turns wrote auth.ts. Switching review must not duplicate the bar or checks.
     await firstCard.getByRole('button',{name:'审查文件'}).click();
+    await testFile.getByText('已不存在').waitFor();
+    await testFile.locator('.file-diff-view').waitFor();
+    assert.equal(await bar.locator('.file-diff-view').count(),2);
     await bar.getByText('已查看 0 / 2 个文件').waitFor();
-    await bar.getByText('标为已查看').click();
+    await bar.locator('article').first().getByText('标为已查看').click();
     await bar.getByText('已查看 1 / 2 个文件').waitFor();
     await page.locator('.right-panel-close-button').click();
     await secondCard.getByRole('button',{name:'审查文件'}).click();

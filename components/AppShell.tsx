@@ -139,6 +139,7 @@ type AutoNameStatus =
 const FILE_TREE_DEFAULT_WIDTH = 300;
 const AGENT_PANEL_WIDTH = 420;
 const EXECUTION_TAB = "execution:overview";
+const REVIEW_TAB = "execution:review";
 const OVERVIEW_DEFAULT_WIDTH = 360;
 const FILE_TREE_MIN_WIDTH = 220;
 const FILE_TREE_MAX_WIDTH = 520;
@@ -216,6 +217,7 @@ export function AppShell() {
   // The Scheduled and Artifacts pages cover the chat area without unmounting
   // it, so the open session keeps its state. At most one is open (`?view=`).
   const [workspaceView, setWorkspaceView] = useState<WorkspaceView>(() => parseWorkspaceView(searchParams?.get("view")));
+  const [taskSessionId, setTaskSessionId] = useState<string | null>(null);
   const tasksOpen = workspaceView === "tasks";
   const scheduledOpen = workspaceView === "scheduled";
   const artifactsOpen = workspaceView === "artifacts";
@@ -776,6 +778,8 @@ export function AppShell() {
 
   // Files unmount when inactive; workspace terminals stay mounted until closed.
   const [fileTabs, setFileTabs] = useState<Tab[]>([]);
+  const [modelSettingsSlot, setModelSettingsSlot] = useState<HTMLDivElement | null>(null);
+  const [reviewShortcutSlot, setReviewShortcutSlot] = useState<HTMLDivElement | null>(null);
   const [executionSlot, setExecutionSlot] = useState<HTMLDivElement | null>(null);
   const [reviewSlot, setReviewSlot] = useState<HTMLDivElement | null>(null);
   // The overview shares the viewer tab lifecycle but never denotes a file on disk.
@@ -1229,7 +1233,7 @@ export function AppShell() {
       // this closure may predate the terminal tabs restored from sessionStorage.
       if (currentProject) {
         setFileTabs([]);
-        if (!activeFileTabId || activeFileTabId.startsWith("file:") || activeFileTabId === EXECUTION_TAB) {
+        if (!activeFileTabId || activeFileTabId.startsWith("file:") || activeFileTabId.startsWith("execution:")) {
           setActiveFileTabId(null);
           setRightPanelOpen(false);
         }
@@ -1248,7 +1252,10 @@ export function AppShell() {
 
   const handleSelectSession = useCallback((session: SessionInfo, isRestore = false, entryId?: string, blockIndex?: number) => {
     // Picking a session means leaving Scheduled / Artifacts; a cold-start restore must not.
-    if (!isRestore) setWorkspaceView(null);
+    if (!isRestore) {
+      setWorkspaceView(null);
+      setTaskSessionId(null);
+    }
     setNewSessionWorkspaceKind(
       session.workspaceKind
       ?? (chatWorkspaceCwd && session.cwd === chatWorkspaceCwd ? "chat" : "project"),
@@ -1267,7 +1274,7 @@ export function AppShell() {
       // As in handleCwdChange: a page load has no previous project's tabs to drop.
       if (activeProjectKeyRef.current) {
         setFileTabs([]);
-        if (!activeFileTabId || activeFileTabId.startsWith("file:") || activeFileTabId === EXECUTION_TAB) {
+        if (!activeFileTabId || activeFileTabId.startsWith("file:") || activeFileTabId.startsWith("execution:")) {
           setActiveFileTabId(null);
           setRightPanelOpen(false);
         }
@@ -1283,6 +1290,7 @@ export function AppShell() {
       const sameProject =
         workspaceKeyOf(selectedSession) === workspaceKeyOf(session);
       if (selectedSession.id === session.id && sameProject) {
+        if (pageOpenRef.current) router.replace(`?session=${encodeURIComponent(session.id)}`, { scroll: false });
         if (isMobile) setSidebarOpen(false);
         return;
       }
@@ -1329,6 +1337,7 @@ export function AppShell() {
     const resolvedWorkspaceKind = workspaceKind
       ?? (chatWorkspaceCwd && cwd === chatWorkspaceCwd ? "chat" : newSessionWorkspaceKind);
     setWorkspaceView(null);
+    setTaskSessionId(null);
     invalidateWorkspaceRestore();
     setNewSessionWorkspaceKind(resolvedWorkspaceKind);
     // "New task" is an explicit reset. A cwd-based blank-task draft would
@@ -1519,12 +1528,13 @@ export function AppShell() {
       .catch(() => {});
   }, []);
 
-  const handleOpenSession = useCallback(async (sessionId: string, entryId?: string) => {
+  const handleOpenSession = useCallback(async (sessionId: string, entryId?: string, fromTasks = false) => {
     // Prefer the catalogue the sidebar already delivered: selecting from it
     // avoids a full detail round trip just to obtain the SessionInfo.
     const catalogued = sessionCatalog.find((s) => s.id === sessionId);
     if (catalogued && !catalogued.transient) {
       handleSelectSession(catalogued, false, entryId);
+      if (fromTasks) setTaskSessionId(sessionId);
       return;
     }
     try {
@@ -1532,6 +1542,7 @@ export function AppShell() {
       const data = await response.json() as { info?: SessionInfo; error?: string };
       if (!response.ok || !data.info) throw new Error(data.error ?? `HTTP ${response.status}`);
       handleSelectSession(data.info, false, entryId);
+      if (fromTasks) setTaskSessionId(sessionId);
     } catch (error) {
       console.error("[pi-web] failed to open session:", error instanceof Error ? error.message : error);
     }
@@ -1926,19 +1937,32 @@ export function AppShell() {
     if (!replacement && !remaining.length && !fileTabs.length && !artifactTabs.length) setRightPanelOpen(false);
   };
 
-  const openExecution = () => {
+  const showExecutionPanel = (reviewCount?: number) => {
     if (!selectedSession || isChatWorkspaceActive) return;
     setTopMoreOpen(false);
     setActiveTopPanel(null);
     const label = translate("execution.title");
-    setFileTabs(tabs => tabs.some(tab => tab.id === EXECUTION_TAB) ? tabs : [
-      ...tabs, { id: EXECUTION_TAB, kind: "execution", label, filePath: label },
-    ]);
-    setActiveFileTabId(EXECUTION_TAB);
+    setFileTabs(tabs => {
+      const next = tabs.slice();
+      if (!next.some(tab => tab.id === EXECUTION_TAB)) {
+        next.push({ id: EXECUTION_TAB, kind: "execution", label, filePath: label });
+      }
+      if (reviewCount) {
+        const title = translate("review.changes", { count: reviewCount });
+        const review: Tab = { id: REVIEW_TAB, kind: "execution", label: title, filePath: title, sourceSessionId: selectedSession.id };
+        const index = next.findIndex(tab => tab.id === REVIEW_TAB);
+        if (index === -1) next.push(review);
+        else next[index] = review;
+      }
+      return next;
+    });
+    setActiveFileTabId(reviewCount ? REVIEW_TAB : EXECUTION_TAB);
     setFileTreeNarrowOverride(false);
     setRightPanelOpen(true);
     if (isMobile) setSidebarOpen(false);
   };
+
+  const openExecution = () => showExecutionPanel();
 
   const handleCloseFileTab = useCallback((tabId: string) => {
     if (tabId.startsWith("agent:")) {
@@ -1973,7 +1997,9 @@ export function AppShell() {
   }, [fileTabs, terminalTabs, panelTerminalTabs, artifactTabs, visibleSideTabs]);
 
   useEffect(() => {
-    if (!selectedSession && fileTabs.some(tab => tab.id === EXECUTION_TAB)) handleCloseFileTab(EXECUTION_TAB);
+    const review = fileTabs.find(tab => tab.id === REVIEW_TAB);
+    if (review && review.sourceSessionId !== selectedSession?.id) handleCloseFileTab(REVIEW_TAB);
+    else if (!selectedSession && fileTabs.some(tab => tab.id === EXECUTION_TAB)) handleCloseFileTab(EXECUTION_TAB);
   }, [selectedSession, fileTabs, handleCloseFileTab]);
 
   // An extension's ctx.shutdown() ended the session's runtime, as pi quits: leave it the
@@ -2095,6 +2121,13 @@ export function AppShell() {
     activeNewSessionDraftKeyRef.current = newSessionDraftKey;
   }, [newSessionDraftKey]);
   const showChat = selectedSession !== null || effectiveNewSessionCwd !== null;
+  const fromTasks = selectedSession?.id === taskSessionId;
+  const returnToChat = () => {
+    setWorkspaceView(null);
+    const url = selectedSession ? `?session=${encodeURIComponent(selectedSession.id)}`
+      : effectiveNewSessionCwd ? `?cwd=${encodeURIComponent(effectiveNewSessionCwd)}` : window.location.pathname;
+    router.replace(url, { scroll: false });
+  };
   const projectTrustCwd = isChatWorkspaceActive
     ? null
     : selectedSession?.cwd ?? effectiveNewSessionCwd;
@@ -2112,7 +2145,7 @@ export function AppShell() {
     cwd: isChatWorkspaceActive ? null : selectedSession?.cwd ?? newSessionCwd ?? activeCwd,
     showPlaceholder,
     fileTabs: persistedFileTabs,
-    activeFileTabId: activeFileTabId === EXECUTION_TAB ? null : activeFileTabId,
+    activeFileTabId: activeFileTabId?.startsWith("execution:") ? null : activeFileTabId,
     rightPanelOpen,
     setFileTabs,
     setActiveFileTabId,
@@ -2244,23 +2277,9 @@ export function AppShell() {
 
   useEffect(() => keepDocumentTitle(document, windowTitle), [windowTitle]);
 
-  // Settings + collapse controls at the sidebar's own top-right (Claude Desktop
-  // style). When the sidebar is closed, the topbar shows a reopen button.
   const sidebarHeaderControls = (
     <>
-      <button
-        type="button"
-        className="sidebar-chrome-button"
-        onClick={openSettingsAtLastSection}
-        title={translate("common.settings")}
-        aria-label={translate("common.settings")}
-        aria-haspopup="dialog"
-      >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="3" />
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-        </svg>
-      </button>
+      {!desktopChrome.isMacOS && <span className="sidebar-brand"><span aria-hidden="true" />Pi Agent</span>}
       <button
         className="sidebar-chrome-button"
         onClick={handleSidebarToggle}
@@ -2304,6 +2323,20 @@ export function AppShell() {
         artifactsOpen={artifactsOpen}
         onChatWorkspaceCwdChange={setChatWorkspaceCwd}
       />
+      <button
+        type="button"
+        className="sidebar-header-row sidebar-settings"
+        onClick={openSettingsAtLastSection}
+        title={translate("common.settings")}
+        aria-label={translate("common.settings")}
+        aria-haspopup="dialog"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+        {translate("common.settings")}
+      </button>
     </>
   );
 
@@ -2598,6 +2631,13 @@ export function AppShell() {
             </small>}
             <span dir="auto">{topBarTitle}</span>
           </div>
+          {pageOpen && (
+            <div className="app-topbar-actions">
+              <button type="button" className="native-toolbar-button workspace-return" onClick={returnToChat}>
+                <span aria-hidden="true">‹</span>{translate("execution.return")}
+              </button>
+            </div>
+          )}
           {showChat && !pageOpen && projectTrust?.requiresTrust && !projectTrust.trusted && (
             <button
               type="button"
@@ -2638,6 +2678,12 @@ export function AppShell() {
           )}
           {showChat && !pageOpen && (
             <div className="app-topbar-actions" style={{ display: "flex", alignItems: "stretch", height: "100%" }}>
+              {fromTasks && (
+                <button type="button" className="native-toolbar-button workspace-return" onClick={() => handleOpenTasks(tasksFocus.waiting)}
+                  title={translate("tasks.back")} aria-label={translate("tasks.back")}>
+                  <span aria-hidden="true">‹</span>{!isMobile && translate("tasks.back")}
+                </button>
+              )}
               {topBarBranch && (
                 <span className="workbench-branch" title={`${translate("session.gitBranch")}: ${topBarBranch}`}>
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
@@ -3287,14 +3333,19 @@ export function AppShell() {
             <ChatWindow
               key={sessionKey}
               session={selectedSession}
+              onBackToTasks={fromTasks ? undefined : () => handleOpenTasks(true)}
+              workspacePageOpen={pageOpen}
               executionTarget={rightPanelOpen && activeFileTabId === EXECUTION_TAB && executionSlot && !isChatWorkspaceActive ? {
                 slot: executionSlot, members: sessionCatalog, runningIds: runningSessionIds,
                 onSelect: (child) => { handleSelectSession(child); handleRightPanelClose(); },
                 onReturn: handleRightPanelClose,
               } : undefined}
               reviewTarget={selectedSession && !isChatWorkspaceActive ? {
-                slot: rightPanelOpen ? reviewSlot : null,
-                activePath: activeFileTab?.sourceSessionId === selectedSession.id ? activeFileTab.filePath : undefined,
+                slot: rightPanelOpen && activeFileTabId === REVIEW_TAB && activeFileTab?.sourceSessionId === selectedSession.id ? reviewSlot : null,
+                shortcutSlot: reviewShortcutSlot,
+                refreshKey: explorerRefreshKey,
+                openReview: showExecutionPanel,
+                onOverview: openExecution,
                 openDiff: (path) => handleOpenFile(path, getFileName(path), {
                   sourceSessionId: selectedSession.id, modeHint: "diff",
                 }),
@@ -3317,6 +3368,7 @@ export function AppShell() {
               workspaceUnavailable={unavailableWorkspace}
               onRecheckWorkspace={recheckWorkspace}
               chatInputRef={chatInputRef}
+              modelSettingsSlot={modelSettingsSlot}
               conversationNavigatorEnabled={!rightPanelOpen}
               onBranchDataChange={isChatWorkspaceActive ? undefined : handleBranchDataChange}
               onSystemPromptChange={handleSystemPromptChange}
@@ -3391,7 +3443,7 @@ export function AppShell() {
             waitingTasksKey={waitingTasksKey}
             sessions={sessionCatalog}
             runningSessionIds={runningSessionIds}
-            onOpenSession={(sessionId, entryId) => void handleOpenSession(sessionId, entryId)}
+            onOpenSession={(sessionId, entryId) => void handleOpenSession(sessionId, entryId, true)}
             onOpenScheduledTask={handleOpenScheduledTask}
           />
         )}
@@ -3597,6 +3649,19 @@ export function AppShell() {
           {...desktopChrome.dragRegionProps}
           {...windowDrag}
         >
+          {selectedSession && !isChatWorkspaceActive && (panelTerminalActive || overviewActive) && (
+            <>
+              {panelTerminalActive && !fileTabs.some(tab => tab.id === EXECUTION_TAB) && (
+                <button type="button" className="file-workbench-icon-button panel-overview-shortcut" onClick={openExecution}
+                  title={translate("execution.title")} aria-label={translate("execution.title")}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m3 6 2 2 4-5M3 16l2 2 4-5M13 6h8m-8 10h8" />
+                  </svg>
+                </button>
+              )}
+              {!fileTabs.some(tab => tab.id === REVIEW_TAB) && <div className="panel-review-shortcut" ref={setReviewShortcutSlot} />}
+            </>
+          )}
           <div className="file-tab-bar-slot">
             <TabBar
               tabs={panelTabs}
@@ -3660,7 +3725,6 @@ export function AppShell() {
         {/* Only the active viewer is mounted. Lightweight per-tab state is restored on activation. */}
         <div ref={panelBodyRef} className="right-panel-body" style={{ flex: 1, minHeight: 0, display: "flex", overflow: "hidden", paddingBottom: "env(safe-area-inset-bottom)" }}>
         <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
-          {activeFileTab?.filePath && !activeFileTab.kind && <div className="turn-review-slot" ref={setReviewSlot} />}
           {activeSideTab ? (
             <div className="session-chat-panel" key={activeSideTab.sessionId}>
               <SessionChatPanel
@@ -3693,6 +3757,10 @@ export function AppShell() {
               title={activeArtifactTab.title}
               versionRequest={activeArtifactTab.versionRequest}
             />
+          ) : activeFileTabId === REVIEW_TAB ? (
+            <div className="turn-review-slot" ref={setReviewSlot}>
+              <button type="button" className="native-button" onClick={openExecution}>{translate("review.back")}</button>
+            </div>
           ) : activeFileTab?.kind === "execution" ? (
             <div className="execution-slot" ref={setExecutionSlot} />
           ) : activeFileTab?.filePath ? (
@@ -3828,6 +3896,14 @@ export function AppShell() {
         cwd={projectTrustCwd}
         sessionId={selectedSession?.id ?? null}
         initialSection={settingsSection}
+        modelSlotRef={showChat && !pageOpen ? setModelSettingsSlot : undefined}
+        onChooseSkill={showChat && !pageOpen ? () => {
+          if (isMobile) {
+            setSidebarOpen(false);
+            setRightPanelOpen(false);
+          }
+          chatInputRef.current?.openSkills();
+        } : undefined}
         openAtHome={settingsOpenAtHome}
         quoteSelectionEnabled={quoteSelectionEnabled}
         onQuoteSelectionChange={handleQuoteSelectionChange}

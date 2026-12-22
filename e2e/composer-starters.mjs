@@ -25,7 +25,9 @@ const { outputFiles } = await build({
       const cwd = chat ? undefined : '/work/Orbit Web';
       root.render(<I18nProvider>
         <NewSessionWelcome cwd={cwd} isChat={chat}/>
-        <ChatInput draftKey={mode} showStarters={mode !== 'history'} isStreaming={false}
+        <ChatInput ref={api => window.composer=api} slashCommands={[{name:'skill:review',source:'skill',description:'Review draft'}]}
+          modelSettingsSlot={document.getElementById('settings-model-slot')}
+          draftKey={mode} showStarters={mode !== 'history'} isStreaming={false}
           toolPreset={mode === 'none' ? 'none' : 'configured'} chatOnly={chat} cwd={cwd} projectPath={cwd}
           onSend={text => window.sent.push(text)} onAbort={()=>{}} onToolPresetChange={chat?undefined:()=>{}}
           onThinkingLevelChange={()=>{}} thinkingLevel="medium" onModelChange={()=>{}}
@@ -87,6 +89,17 @@ try {
     assert.equal(await editor.evaluate(el => document.activeElement === el && el.selectionStart === el.value.length),true);
     assert.equal(await starters.count(),0);
     assert.deepEqual(await page.evaluate(()=>window.sent),[]);
+    await editor.fill('');
+    await editor.fill('my draft');
+    await page.evaluate(()=>window.composer.openSkills());
+    const skill = page.locator('.app-suggestion-menu button').filter({hasText:'skill:review'});
+    await skill.waitFor();
+    await editor.press('Escape');
+    assert.equal(await editor.inputValue(),'my draft');
+    await page.evaluate(()=>window.composer.openSkills());
+    await skill.click();
+    assert.equal(await editor.inputValue(),'/skill:review my draft');
+    assert.deepEqual(await page.evaluate(()=>window.sent),[]);
     await editor.fill('my draft');
     await page.evaluate(()=>window.show('chat'));
     await starters.first().waitFor();
@@ -125,6 +138,22 @@ try {
       assert.equal(await recent.isVisible(),false);
       assert.equal(await page.locator('.composer-starter-slot').isVisible(),false);
     }
+    // Fixed menus must use viewport coordinates even after the dialog's entrance animation.
+    await page.evaluate(()=>{
+      document.documentElement.removeAttribute('data-keyboard-open');
+      document.body.insertAdjacentHTML('beforeend', '<div class="settings-dialog-backdrop"><div class="settings-dialog-surface"><div class="settings-dialog-main" style="grid-column:-2;grid-row:2"><div class="settings-section-host" id="settings-model-slot"></div></div></div></div>');
+      window.show('project');
+    });
+    const selector = page.locator('.settings-session-model .model-selector');
+    const button = selector.locator('button').first();
+    await button.click();
+    const menu = selector.getByRole('listbox');
+    await menu.waitFor();
+    await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect.target.closest('.settings-dialog-backdrop')).map(a=>a.finished)));
+    const anchor = await button.boundingBox();
+    const popup = await menu.boundingBox();
+    assert.ok(Math.abs(popup.y - anchor.y - anchor.height - 6) < 1, 'model menu sits below the trigger');
+    assert.ok(Math.abs(popup.x - (width<640 ? 8 : anchor.x)) < 1 && popup.x + popup.width <= width, 'model menu fits the viewport');
     assert.deepEqual(errors,[]);
     console.log(`PASS: composer starters ${width}px, ${theme}, ${locale}`);
     await page.close();

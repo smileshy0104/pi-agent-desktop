@@ -14,6 +14,7 @@ import { openPathNative, revealItemInDirNative } from "@/lib/desktop-native";
 import { isTauriDesktop } from "@/lib/desktop-updater";
 import { getDesktopPlatform } from "@/lib/desktop-window";
 import { revealLabelKey } from "@/lib/file-context-menu";
+import { WorkListHeader } from "../ConfigListFilter";
 import { AppSelect } from "../AppSelect";
 import { ARTIFACT_TYPE_LABEL } from "../ArtifactCard";
 import { ARTIFACT_TOOLBAR_ICON, ArtifactView } from "../ArtifactView";
@@ -136,7 +137,7 @@ export function ArtifactsView({ runningCount, onOpenInConversation, onContinueIn
   const runningRef = useRef(runningCount);
   const scrollHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => { searchRef.current?.focus({ preventScroll: true }); }, []);
+  useEffect(() => { rootRef.current?.focus({ preventScroll: true }); }, []);
 
   // Overlay-style scrollbar, as in the sidebar: `is-scrolling` shows the thumb only while the list moves.
   function handleListScroll() {
@@ -207,7 +208,7 @@ export function ArtifactsView({ runningCount, onOpenInConversation, onContinueIn
   // A scope that left the list (search narrowed it away) stops filtering.
   const effectiveScope = scopes.some((option) => option.value === scope) ? scope : "";
   const visible = useMemo(() => filterArtifacts(items, type, effectiveScope, favoritesOnly), [items, type, effectiveScope, favoritesOnly]);
-  const filtersActive = Boolean(query || type || scope || favoritesOnly);
+  const filtersActive = Boolean(query || type || scope);
   const resultsCurrent = query.trim() === search && listSearch === search;
   const resetFilters = () => {
     setQuery("");
@@ -236,7 +237,7 @@ export function ArtifactsView({ runningCount, onOpenInConversation, onContinueIn
       origin.scrollIntoView({ block: "nearest" });
       backRef.current?.focus({ preventScroll: true });
     } else {
-      const target = origin.isConnected ? origin : searchRef.current;
+      const target = origin.isConnected ? origin : searchRef.current ?? rootRef.current;
       target?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: "nearest" });
       originRef.current = null;
@@ -404,16 +405,15 @@ export function ArtifactsView({ runningCount, onOpenInConversation, onContinueIn
       onKeyDown={(event) => { if (event.key === "Escape") event.preventDefault(); }}
     >
       <div ref={listPaneRef} className="artifacts-list-pane" onScroll={handleListScroll}>
-        <div className="artifacts-filters">
-          <div className="artifacts-filter-header">
-            <h2 className="artifacts-filter-summary">{t("artifacts.page.title")}</h2>
+        <WorkListHeader active={filtersActive} title={<h2 className="artifacts-filter-summary">{t("artifacts.page.title")}</h2>}
+          actions={
             <div className="task-seg" role="group" aria-label={t("artifacts.page.favoritesOnly")}>
               <button type="button" aria-pressed={!favoritesOnly} onClick={() => setFavoritesOnly(false)}>{t("artifacts.page.all")}</button>
               <button type="button" className="artifacts-favorite-filter" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(true)}>
                 <StarIcon filled={favoritesOnly} />{t("artifacts.page.starred")}
               </button>
             </div>
-          </div>
+          }>
           <input
             ref={searchRef}
             type="search"
@@ -430,9 +430,9 @@ export function ArtifactsView({ runningCount, onOpenInConversation, onContinueIn
           <div className="artifacts-filter-row">
             <AppSelect value={type} onValueChange={setType} options={typeOptions} aria-label={t("artifacts.page.typeLabel")} className="artifacts-filter" />
             <AppSelect value={effectiveScope} onValueChange={setScope} options={scopeSelectOptions} aria-label={t("artifacts.page.scopeLabel")} className="artifacts-filter" />
-            {filtersActive && <button type="button" className="artifacts-filter-reset" onClick={resetFilters}>{t("work.resetFilters")}</button>}
+            {(filtersActive || favoritesOnly) && <button type="button" className="artifacts-filter-reset" onClick={resetFilters}>{t("work.resetFilters")}</button>}
           </div>
-        </div>
+        </WorkListHeader>
         {listError && <div className="scheduled-error" role="alert">
           {t("artifacts.page.loadFailed", { error: listError })}
           <button type="button" className="scheduled-button scheduled-button--small" disabled={loading} onClick={() => setReload(n => n + 1)}>{t("common.retry")}</button>
